@@ -559,7 +559,8 @@ until the owner says otherwise.
 
 - Data and small photos are loaded ahead of time (D84, D85). Full-size
   photos are offline only once viewed. Deleted transactions and edit history
-  need a connection. Not yet checked on a real iPhone.
+  need a connection. The iPhone airplane mode test on the live site passed
+  (reported 2026-12-08).
 
 ## Loading everything for offline (2026-12-04)
 
