@@ -589,3 +589,47 @@ saved copy, so nothing is written back afterward.
 online open, with the backend then unreachable and the app reloaded, Bags,
 Business, the Ledger, a transaction, Wishlist, Collection and a disc page
 showed their data and small photos without having been opened.
+
+## Collection and Business defaults (2026-12-11)
+
+From the walkthrough of the whole app at iPhone size with 455 discs loaded
+(`EVALUATION.md`, not committed). Three changes, no data or schema changes.
+
+**D88. The Collection search, filters, view switch and type chips stay put.**
+They were in a 560px page header on a page 30,500px tall, so after a few
+swipes there was no way to search or filter without flinging back to the top.
+They now sit in a `.collection-bar` wrapper that is `position: sticky`
+(`src/styles/global.css`, `src/pages/collection/Collection.tsx`). It is 117px
+tall, about 14% of an iPhone screen, which costs roughly two list rows and
+buys back the controls. Saved views, the disc count, Select and the sort
+control were left out of the bar: they are set once, not used mid-scroll.
+`top` is `var(--safe-top)` rather than 0, so on a notched iPhone the bar
+parks below the status bar instead of under it. The window virtualizer is
+unaffected: a sticky element keeps its space in the flow, so the list's
+`offsetTop` and `scrollMargin` do not change.
+
+**D89. List is the default Collection view, not grid.** Grid fits about 3.5
+discs on an iPhone screen against about 9 for list, and at 400 discs the
+grid is a long scroll through pictures of discs that mostly look alike. A
+device that has already chosen a view keeps it; this only changes the first
+run (`src/pages/collection/collectionState.ts`).
+
+**D90. Business opens on the last 30 days, not this month.** On 11 December,
+with a year of transactions loaded, the dashboard read $0.00 profit, 0 discs
+sold, $0 revenue: everything had sold earlier in the year. "This month" is
+empty on the 1st of every month and after any quiet stretch, which makes a
+working business look dead. A rolling 30 days almost always has something in
+it. The profit by month chart below still shows all time, so the longer trend
+is not lost (`src/pages/business/Business.tsx`).
+
+**Checked** at 375x812 in both themes with 455 discs and the money example:
+the bar pins at the top in list, grid and chart views, the list still keeps
+only about 33 rows in the DOM, and Business opens on 4 discs sold and a
+$4.80 loss where it used to open on zeros. Tests (238), typecheck and build
+all pass. axe found no violations on Collection.
+
+### Known issue (not from these changes)
+
+- The blue "Listed" chip on a disc row reaches 4.49:1 contrast against the
+  hover background, just under the 4.5:1 bar. It only happens with a mouse
+  pointer resting on the row, so it does not affect the phone.

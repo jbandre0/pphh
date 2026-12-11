@@ -39,11 +39,14 @@ export function Business() {
   const money = useMoney()
   const settings = useSettings()
   const canWrite = useCanWrite()
+  // Last 30 days is the default: a rolling window always has something in it,
+  // where "this month" reads as a dead dashboard on the 1st and after a quiet
+  // stretch. The profit-by-month chart below still shows the longer trend.
   const [preset, setPresetState] = useState<Preset>(() => {
     try {
-      return (localStorage.getItem(RANGE_KEY) as Preset) || 'month'
+      return (localStorage.getItem(RANGE_KEY) as Preset) || '30d'
     } catch {
-      return 'month'
+      return '30d'
     }
   })
   const [custom, setCustom] = useState<DateRange>({ from: `${today().slice(0, 4)}-01-01`, to: today() })

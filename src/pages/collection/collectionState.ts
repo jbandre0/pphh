@@ -1,5 +1,7 @@
 // Collection view state that survives leaving the page (open a disc, come
 // back, filters are still set). View mode and sort are remembered per device.
+// List is the default: it fits about three times as many discs on a phone
+// screen as the grid does, which matters at 400 discs.
 import { useSyncExternalStore } from 'react'
 import { DEFAULT_FILTERS, DEFAULT_SORT, type DiscFilters, type DiscSort } from '../../domain/filters'
 
@@ -17,9 +19,9 @@ const PREFS_KEY = 'pphh.collection.prefs'
 function loadPrefs(): Pick<CollectionState, 'sort' | 'view'> {
   try {
     const raw = JSON.parse(localStorage.getItem(PREFS_KEY) ?? '{}') as Partial<CollectionState>
-    return { sort: raw.sort ?? DEFAULT_SORT, view: raw.view === 'list' || raw.view === 'chart' ? raw.view : 'grid' }
+    return { sort: raw.sort ?? DEFAULT_SORT, view: raw.view === 'grid' || raw.view === 'chart' ? raw.view : 'list' }
   } catch {
-    return { sort: DEFAULT_SORT, view: 'grid' }
+    return { sort: DEFAULT_SORT, view: 'list' }
   }
 }
 

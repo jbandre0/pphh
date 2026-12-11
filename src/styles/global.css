@@ -564,6 +564,24 @@ textarea {
   margin-bottom: 12px;
 }
 
+/* Search, the filter button, the view switch and the type chips ride along
+   while a long list scrolls. "top" sits below the iPhone status bar inset;
+   the page already scrolls under that strip, so nothing new hides there. */
+.collection-bar {
+  position: sticky;
+  top: var(--safe-top);
+  z-index: 6;
+  margin: 0 -16px;
+  padding: 8px 16px 0;
+  background: var(--bg);
+  border-bottom: 1px solid var(--border);
+}
+
+.collection-bar .toolbar,
+.collection-bar .chip-row {
+  margin-bottom: 8px;
+}
+
 .search {
   position: relative;
   flex: 1;

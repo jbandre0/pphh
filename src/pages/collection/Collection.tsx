@@ -281,48 +281,51 @@ export function Collection() {
               {drafts} draft{drafts === 1 ? '' : 's'} from photos waiting for details. <strong>Show them</strong>
             </button>
           )}
-          <div className="toolbar">
-            <label className="search">
-              <span className="visually-hidden">Search discs</span>
-              <Icon name="search" size={18} />
-              <input
-                className="input"
-                type="search"
-                placeholder="Search mold, brand, plastic, color..."
-                value={filters.q}
-                onChange={(e) => setCollectionState({ filters: { ...filters, q: e.target.value } })}
-                autoComplete="off"
-                enterKeyHint="search"
-              />
-            </label>
-            <button type="button" className="btn icon-btn" onClick={() => setSheetOpen(true)} aria-label={`Filters${nActive ? `, ${nActive} active` : ''}`}>
-              <Icon name="filter" size={20} />
-              {nActive > 0 && <span className="badge">{nActive}</span>}
-            </button>
-            <div className="segmented" role="group" aria-label="View">
-              {(['grid', 'list', 'chart'] as ViewMode[]).map((m) => (
-                <button
-                  key={m}
-                  type="button"
-                  aria-pressed={view === m}
-                  aria-label={m === 'grid' ? 'Grid view' : m === 'list' ? 'List view' : 'Flight chart view'}
-                  onClick={() => setCollectionState({ view: m })}
-                >
-                  <Icon name={m === 'grid' ? 'grid' : m === 'list' ? 'list' : 'chart'} size={18} />
+          {/* Search, filters and the type chips stay put while the list scrolls. */}
+          <div className="collection-bar">
+            <div className="toolbar">
+              <label className="search">
+                <span className="visually-hidden">Search discs</span>
+                <Icon name="search" size={18} />
+                <input
+                  className="input"
+                  type="search"
+                  placeholder="Search mold, brand, plastic, color..."
+                  value={filters.q}
+                  onChange={(e) => setCollectionState({ filters: { ...filters, q: e.target.value } })}
+                  autoComplete="off"
+                  enterKeyHint="search"
+                />
+              </label>
+              <button type="button" className="btn icon-btn" onClick={() => setSheetOpen(true)} aria-label={`Filters${nActive ? `, ${nActive} active` : ''}`}>
+                <Icon name="filter" size={20} />
+                {nActive > 0 && <span className="badge">{nActive}</span>}
+              </button>
+              <div className="segmented" role="group" aria-label="View">
+                {(['grid', 'list', 'chart'] as ViewMode[]).map((m) => (
+                  <button
+                    key={m}
+                    type="button"
+                    aria-pressed={view === m}
+                    aria-label={m === 'grid' ? 'Grid view' : m === 'list' ? 'List view' : 'Flight chart view'}
+                    onClick={() => setCollectionState({ view: m })}
+                  >
+                    <Icon name={m === 'grid' ? 'grid' : m === 'list' ? 'list' : 'chart'} size={18} />
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="chip-row scroll" role="group" aria-label="Disc type">
+              <button type="button" className="filter-chip" aria-pressed={filters.types.length === 0} onClick={() => setType('all')}>
+                All <span className="count">{typeCounts.all}</span>
+              </button>
+              {DISC_TYPES.filter((t) => t !== 'other' || typeCounts.other > 0).map((t) => (
+                <button key={t} type="button" className="filter-chip" aria-pressed={filters.types.includes(t)} onClick={() => setType(t)}>
+                  {TYPE_LABEL[t]} <span className="count">{typeCounts[t]}</span>
                 </button>
               ))}
             </div>
-          </div>
-
-          <div className="chip-row scroll" role="group" aria-label="Disc type">
-            <button type="button" className="filter-chip" aria-pressed={filters.types.length === 0} onClick={() => setType('all')}>
-              All <span className="count">{typeCounts.all}</span>
-            </button>
-            {DISC_TYPES.filter((t) => t !== 'other' || typeCounts.other > 0).map((t) => (
-              <button key={t} type="button" className="filter-chip" aria-pressed={filters.types.includes(t)} onClick={() => setType(t)}>
-                {TYPE_LABEL[t]} <span className="count">{typeCounts[t]}</span>
-              </button>
-            ))}
           </div>
 
           {views.length > 0 && (
