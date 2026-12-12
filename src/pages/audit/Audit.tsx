@@ -4,6 +4,7 @@ import { useMemo, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { addToBag } from '../../data/bagOps'
 import { useCanWrite, useReady } from '../../data/DataProvider'
+import { setAuditResults } from '../../data/auditOps'
 import { bulkPatchDiscs } from '../../data/discOps'
 import { useCacheRows, useRows } from '../../data/hooks'
 import { auditCounts, planAuditOutcome, type MissingAction } from '../../domain/audit'
@@ -168,6 +169,14 @@ export function AuditRun() {
     }
   }, [mine, discById])
   const counts = auditCounts(mine)
+  const sweepLabel =
+    counts.pending === 1
+      ? counts.total === 1
+        ? 'It is here'
+        : 'The last one is here'
+      : counts.pending === counts.total
+        ? `All ${counts.total} are here`
+        : `The other ${counts.pending} are here`
 
   if (audits.isLoading || items.isLoading) return <p className="muted pulse">Loading...</p>
   if (!audit) return <EmptyState icon="pin" title="That check isn't here" action={<Link className="btn" to="/audit">Inventory</Link>} />
@@ -185,6 +194,22 @@ export function AuditRun() {
     if (!canWrite || done) return
     const saved = await adapter.update('inventory_audit_items', item.id, { result: item.result === result ? 'pending' : result })
     cacheRows('inventory_audit_items', saved)
+  }
+
+  // The usual shelf has a couple of surprises and a long tail of discs that
+  // are exactly where they should be. Tap the surprises, sweep the rest.
+  const markRestHere = async () => {
+    const pending = mine.filter((i) => i.result === 'pending')
+    if (!pending.length) return
+    const saved = await setAuditResults(adapter, pending, 'verified')
+    cacheRows('inventory_audit_items', saved)
+    toast({
+      text: `${saved.length} marked here.`,
+      action: {
+        label: 'Undo',
+        run: async () => cacheRows('inventory_audit_items', await setAuditResults(adapter, saved, 'pending')),
+      },
+    })
   }
 
   async function finish() {
@@ -217,7 +242,7 @@ export function AuditRun() {
         <p className="muted">
           {done
             ? `Finished ${new Date(audit.completed_at!).toLocaleDateString()}`
-            : `${counts.total - counts.pending} of ${counts.total} checked. Tap Here or Missing for each disc.`}
+            : `${counts.total - counts.pending} of ${counts.total} checked. Tap the ones that are not where they should be, then mark the rest here.`}
         </p>
         <div className="bag-fill" style={{ marginTop: 10 }}>
           <span style={{ width: `${counts.total ? ((counts.total - counts.pending) / counts.total) * 100 : 100}%` }} />
@@ -275,7 +300,12 @@ export function AuditRun() {
           <button type="button" className="btn btn-block" onClick={() => setFinding(true)}>
             Found something else here
           </button>
-          <div className="form-actions">
+          <div className="form-actions stack" style={{ gap: 8 }}>
+            {counts.pending > 0 && (
+              <button type="button" className="btn btn-block" onClick={markRestHere}>
+                {sweepLabel}
+              </button>
+            )}
             <button type="button" className="btn btn-primary btn-block" onClick={() => setFinishing(true)}>
               Finish check
             </button>

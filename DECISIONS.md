@@ -751,3 +751,44 @@ build pass.
 - `src/data/money.test.ts`: `saveMoney` reads the three tables once each and
   no more, hands back rows a fresh read agrees with, and includes the status
   its own sync just set. Same for delete and restore.
+
+## Marking the rest of a check here (2026-12-11)
+
+**D100. A check can be finished in a few taps instead of one per disc.** The
+inventory check wanted one tap for every disc, so a 70 disc shelf was 70 taps
+even when 68 of them were sitting right there. The real job is the opposite:
+spot the few that are wrong. The sticky bar on a check now carries a sweep
+button above Finish check, which sets every still-pending item to here.
+Anything already tapped, either way, is left exactly as it was set
+(`src/pages/audit/Audit.tsx`, `src/data/auditOps.ts`).
+
+The label says what will happen: "All 66 are here" when nothing has been
+tapped yet, "The other 59 are here" partway through, "The last one is here"
+at the end. The header hint used to say to tap Here or Missing for each disc,
+which is no longer the advice: it now says to tap the ones that are not where
+they should be, then mark the rest.
+
+**D101. The sweep is one write, and undoable.** `setAuditResults` upserts
+every row in a single call rather than one update per disc, so sweeping 71
+discs took 26 ms against IndexedDB and would be one request to Supabase
+rather than 71. It hands back the saved rows, which go into the cache the
+same way a single tap does (D97), so the sweep costs no reads either. There
+is no confirmation step: the button states the count, and the toast offers
+Undo, which puts exactly those rows back to pending and leaves the tapped
+ones alone. That matches how dropping a wish and deleting a transaction
+already work.
+
+**Checked** at 375x812 with a 75 disc bag and a 60 disc shelf: 3 tapped
+missing and 1 here, then sweep, gave 72 here and 3 missing with the taps
+intact; Undo put it back to 4 of 75 with the 3 missing still set; a hard
+reload after a sweep kept 59 here and 1 missing; finishing wrote
+`last_verified_at` on exactly the 59 swept discs and left the missing one
+alone. Both buttons measure 48px, the bar still sits flush to the nav, and
+axe found no violations. 262 tests, typecheck and build pass.
+
+### New tests
+
+`src/data/auditOps.test.ts`: a 70 disc sweep is exactly one write, the result
+and version land on every row, discs tapped earlier keep what they were given,
+undo returns them all to pending, the saved rows fold into a cached list to
+give what a fresh read gives, and an empty sweep writes nothing.
