@@ -7,7 +7,7 @@ import { saveMoney, useMoney, useMoneyRefresh } from '../../data/money'
 import { draft, newId } from '../../domain/defaults'
 import { discTitle, inCollection } from '../../domain/discs'
 import { suggestedFee } from '../../domain/money/business'
-import { centsToInput, formatCents } from '../../domain/money/format'
+import { centsToInput, formatCents, profitTone } from '../../domain/money/format'
 import { buildLedger } from '../../domain/money/ledger'
 import { validateTransaction } from '../../domain/money/validate'
 import type { Transaction, TransactionDisc } from '../../domain/types'
@@ -164,7 +164,7 @@ export function SellFlow() {
           </div>
           <div>
             <span className="muted">Profit</span>
-            <strong className={preview.unknown ? '' : preview.profit >= 0 ? 'pos' : 'neg'}>{preview.unknown ? 'Cost unknown' : formatCents(preview.profit)}</strong>
+            <strong className={preview.unknown ? '' : profitTone(preview.profit)}>{preview.unknown ? 'Cost unknown' : formatCents(preview.profit)}</strong>
           </div>
         </section>
       )}

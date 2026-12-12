@@ -1255,15 +1255,30 @@ textarea {
   cursor: pointer;
 }
 
+/* Sticks above the bottom nav on long pages. It needs a backing of its own:
+   without one the button floats over whatever row happens to be behind it. */
 .form-actions {
   position: sticky;
-  bottom: calc(var(--bottom-nav-h) + var(--safe-bottom) + 8px);
+  bottom: calc(var(--bottom-nav-h) + var(--safe-bottom));
   z-index: 5;
+  margin: 0 -16px;
+  padding: 10px 16px;
+  background: var(--bg);
+}
+
+.form-actions::before {
+  content: '';
+  position: absolute;
+  inset: auto 0 100% 0;
+  height: 18px;
+  background: linear-gradient(to top, var(--bg), transparent);
+  pointer-events: none;
 }
 
 @media (min-width: 900px) {
   .form-actions {
-    bottom: 16px;
+    bottom: 0;
+    padding-bottom: 16px;
   }
 }
 

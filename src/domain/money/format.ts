@@ -30,6 +30,15 @@ export function parseDollars(input: string): number | null {
   return Number.isSafeInteger(cents) ? cents : Number.NaN
 }
 
+/**
+ * The colour class for a profit figure. Zero and unknown are plain text:
+ * painting $0.00 green reads as a win when nothing happened.
+ */
+export function profitTone(cents: number | null | undefined): '' | 'pos' | 'neg' {
+  if (cents == null || cents === 0) return ''
+  return cents > 0 ? 'pos' : 'neg'
+}
+
 /** Cents to the plain text shown in an input: 1250 -> "12.50", null -> "". */
 export function centsToInput(cents: number | null | undefined): string {
   if (cents == null) return ''

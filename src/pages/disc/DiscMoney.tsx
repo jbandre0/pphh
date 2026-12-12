@@ -4,7 +4,7 @@ import { Link } from 'react-router'
 import { useCanWrite } from '../../data/DataProvider'
 import { useMoney } from '../../data/money'
 import { inCollection } from '../../domain/discs'
-import { formatCents } from '../../domain/money/format'
+import { formatCents, profitTone } from '../../domain/money/format'
 import type { Disc } from '../../domain/types'
 import { TYPE_LABEL } from '../business/Ledger'
 
@@ -60,8 +60,8 @@ export function DiscMoney({ disc }: { disc: Disc }) {
       )}
       {entries.length > 0 && (
         <div className="settings-row">
-          <span className="muted">{disc.intent === 'keeper' ? 'Profit (from his collection)' : 'Profit'}</span>
-          <strong className={unknown ? '' : profit >= 0 ? 'pos' : 'neg'}>{unknown ? 'Cost unknown' : formatCents(profit)}</strong>
+          <span className="muted">{disc.intent === 'keeper' ? 'Profit (from the collection)' : 'Profit'}</span>
+          <strong className={unknown ? '' : profitTone(profit)}>{unknown ? 'Cost unknown' : formatCents(profit)}</strong>
         </div>
       )}
       {txs.map(({ l, t }) => (

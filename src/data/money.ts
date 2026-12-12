@@ -114,6 +114,9 @@ export async function ensurePlatforms(adapter: DataAdapter): Promise<boolean> {
   return true
 }
 
+/** Written into every fixture transaction's notes so it can be found again. */
+const FIXTURE_NOTE = 'Money test '
+
 /**
  * Testing tool: load the hand-checked 15-transaction example with fresh ids.
  * Discs are tagged as test data so "Remove test data" clears them.
@@ -158,7 +161,7 @@ export async function loadMoneyFixture(adapter: DataAdapter): Promise<void> {
         fees_refunded_cents: s.feesRefunded ?? 0,
         platform_id: platformFor(s.platform),
         reverses_transaction_id: s.reverses ? txId.get(s.reverses)! : null,
-        notes: `Money test ${s.id}`,
+        notes: `${FIXTURE_NOTE}${s.id}`,
       }),
     )
     const ls = [
@@ -169,15 +172,19 @@ export async function loadMoneyFixture(adapter: DataAdapter): Promise<void> {
   }
 }
 
-/** Remove the money fixture (soft delete its transactions too). */
+/**
+ * Remove the money fixture (soft delete its transactions too). The
+ * transactions are found by their own note, not through their discs: those
+ * discs also carry the test-data tag, so "Remove test data" can take them
+ * away first, and going through them would then leave the transactions in
+ * the ledger with nothing in the app able to clear them.
+ */
 export async function removeMoneyFixture(adapter: DataAdapter): Promise<number> {
-  const discs = (await adapter.list('discs')).filter((d) => d.tags.includes('money-fixture'))
-  const ids = new Set(discs.map((d) => d.id))
-  const lines = (await adapter.list('transaction_discs')).filter((l) => ids.has(l.disc_id))
-  const txIds = new Set(lines.map((l) => l.transaction_id))
-  const allLines = (await adapter.list('transaction_discs')).filter((l) => txIds.has(l.transaction_id))
-  await adapter.delete('transaction_discs', allLines.map((l) => l.id))
+  const txIds = new Set((await adapter.list('transactions')).filter((t) => t.notes?.startsWith(FIXTURE_NOTE)).map((t) => t.id))
+  const lines = (await adapter.list('transaction_discs')).filter((l) => txIds.has(l.transaction_id))
+  const discIds = (await adapter.list('discs')).filter((d) => d.tags.includes('money-fixture')).map((d) => d.id)
+  await adapter.delete('transaction_discs', lines.map((l) => l.id))
   await adapter.delete('transactions', [...txIds])
-  await adapter.delete('discs', [...ids])
+  if (discIds.length) await adapter.delete('discs', discIds)
   return txIds.size
 }

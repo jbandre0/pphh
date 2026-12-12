@@ -7,7 +7,7 @@ import { useReady } from '../../data/DataProvider'
 import { useMoney } from '../../data/money'
 import { discTitle } from '../../domain/discs'
 import { transactionCsvRows, TX_CSV_HEADERS } from '../../domain/money/business'
-import { formatCents } from '../../domain/money/format'
+import { formatCents, profitTone } from '../../domain/money/format'
 import { buildLedger } from '../../domain/money/ledger'
 import type { Transaction, TransactionType } from '../../domain/types'
 import { saveFile } from '../../lib/download'
@@ -138,7 +138,7 @@ export function Ledger() {
                 </span>
                 <span className="disc-side">
                   <strong>{t.type === 'trade' ? 'Trade' : formatCents(t.amount_cents)}</strong>
-                  {p && !t.deleted_at && <span className={`flight ${p.unknown ? '' : p.profit >= 0 ? 'pos' : 'neg'}`}>{p.unknown ? 'cost unknown' : `${p.profit >= 0 ? '+' : ''}${formatCents(p.profit)}`}</span>}
+                  {p && !t.deleted_at && <span className={`flight ${p.unknown ? '' : profitTone(p.profit)}`}>{p.unknown ? 'cost unknown' : `${p.profit >= 0 ? '+' : ''}${formatCents(p.profit)}`}</span>}
                 </span>
               </Link>
             )

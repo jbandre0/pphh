@@ -633,3 +633,57 @@ all pass. axe found no violations on Collection.
 - The blue "Listed" chip on a disc row reaches 4.49:1 contrast against the
   hover background, just under the 4.5:1 bar. It only happens with a mouse
   pointer resting on the row, so it does not affect the phone.
+
+## Copy and polish pass (2026-12-11)
+
+Small visible things from the same walkthrough. No data or schema changes.
+
+**D91. The UI stopped talking about Brian in the third person.** The Business
+dashboard read "1 from his collection" and a disc page read "Profit (from his
+collection)". Both now say "the collection". The word "his" is still all over
+the comments and docs, where it is us talking about him, not the app talking
+to him.
+
+**D92. $0.00 profit is no longer green.** `profitTone()` in
+`src/domain/money/format.ts` returns no colour for zero and for unknown, and
+the six places that coloured profit now call it instead of each repeating
+`profit >= 0 ? 'pos' : 'neg'`. Painting a flat zero green reads as a win when
+nothing happened. Unit tested.
+
+**D93. Placeholder dots stopped leaking into sentences.** With no sale that
+had a known cost, the Profit tile's second line read "Margin · · ROI ·". It
+now says "No sale with a known cost yet", and the Days to sell line says
+"Sell-through needs stock to compare against" when there is nothing to
+compare. The two big empty values that were a lone "·" now read "None" and
+"Not yet": at tile size the dot looked like a rendering fault.
+
+**D94. The full disc form tells the truth about purchases.** It still said
+what you paid gets recorded "once the Business section is built". It now
+points at the real path: save the disc, open it, tap "Record what you paid"
+under Money. The form still has no price box of its own, unlike Quick add.
+Left as is for now; it is a field, not a copy fix.
+
+**D95. The sticky action bar has a backing.** `.form-actions` was
+`position: sticky` with nothing behind it, so "Finish check" floated over
+whatever audit row happened to be under it, and an 8px strip of rows showed
+between the button and the bottom nav. It now carries the page background,
+runs flush to the nav, and fades the row above it out with a gradient. This
+touches all eight screens that use it: Audit, Buy, Sell, Trade, Return, List,
+Import and the full disc form.
+
+**D96. "Remove money example" works in either order.** It found the example's
+transactions by looking up the discs tagged `money-fixture`. Those discs also
+carry the `test-data` tag, so pressing "Remove test data" first took them
+away, and the money example could then never be removed: 45 stranded
+transactions stayed in the ledger and the Business dashboard kept showing
+their numbers, with nothing in the app able to clear them. The transactions
+now carry their own note marker and are found by that. Found by hitting it,
+then written as a failing test first (`src/data/money.test.ts`).
+
+**Checked** at 375x812: the Profit tile shows a plain $0.00 with "No sale
+with a known cost yet" on an empty month and a green $59.43 on a range with
+sales, the disc page reads "Profit (from the collection)", the audit bar sits
+on its own band flush to the nav with no rows peeking through, and "Remove
+money example" cleared 45 stranded transactions in one press. 243 tests,
+typecheck and build pass. axe found no violations on Business, Collection,
+the full disc form or Inventory.

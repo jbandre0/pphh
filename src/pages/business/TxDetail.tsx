@@ -7,7 +7,7 @@ import { useCanWrite, useReady } from '../../data/DataProvider'
 import { useOnline } from '../../data/offline'
 import { deleteTransaction, restoreTransaction, syncStatuses, useMoney, useMoneyRefresh } from '../../data/money'
 import { discTitle } from '../../domain/discs'
-import { centsToInput, formatCents } from '../../domain/money/format'
+import { centsToInput, formatCents, profitTone } from '../../domain/money/format'
 import { Field } from '../../ui/Form'
 import { Sheet } from '../../ui/Sheet'
 import { useToast } from '../../ui/Toast'
@@ -98,7 +98,7 @@ export function TxDetail() {
               </span>
               <span className="disc-side">
                 <span>{formatCents(l.allocated_cents)}</span>
-                {e && <span className={`flight ${e.profit == null ? '' : e.profit >= 0 ? 'pos' : 'neg'}`}>{e.profit == null ? 'cost unknown' : `profit ${formatCents(e.profit)}`}</span>}
+                {e && <span className={`flight ${profitTone(e.profit)}`}>{e.profit == null ? 'cost unknown' : `profit ${formatCents(e.profit)}`}</span>}
               </span>
             </Link>
           )
@@ -123,7 +123,7 @@ export function TxDetail() {
             </div>
             <div className="settings-row">
               <strong>Profit</strong>
-              <strong className={profitKnown ? (profit >= 0 ? 'pos' : 'neg') : ''}>{profitKnown ? formatCents(profit) : 'Cost unknown'}</strong>
+              <strong className={profitKnown ? profitTone(profit) : ''}>{profitKnown ? formatCents(profit) : 'Cost unknown'}</strong>
             </div>
           </>
         )}

@@ -363,7 +363,7 @@ export function DiscFormPage() {
         </Field>
         <TextField label="Previous owner" value={values.previous_owner} onChange={(x) => set('previous_owner', x)} />
         <TextField label="Acquisition notes" value={values.acquisition_notes} onChange={(x) => set('acquisition_notes', x)} className="span-2" />
-        <p className="hint span-2">What you paid gets recorded as a purchase once the Business section is built.</p>
+        <p className="hint span-2">To record what you paid, save the disc, open it, and tap "Record what you paid" under Money.</p>
       </FormSection>
 
       <FormSection title="Extras" summary="Stamp, tags, special, value, notes">

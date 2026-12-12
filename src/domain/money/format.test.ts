@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { centsToInput, formatCents, formatCentsShort, parseDollars } from './format'
+import { centsToInput, formatCents, formatCentsShort, parseDollars, profitTone } from './format'
 
 describe('parseDollars', () => {
   it.each([
@@ -43,5 +43,20 @@ describe('formatting', () => {
     expect(centsToInput(null)).toBe('')
     expect(centsToInput(-25)).toBe('-0.25')
     expect(centsToInput(-4925)).toBe('-49.25')
+  })
+})
+
+describe('profitTone', () => {
+  it('leaves zero and unknown plain', () => {
+    expect(profitTone(0)).toBe('')
+    expect(profitTone(null)).toBe('')
+    expect(profitTone(undefined)).toBe('')
+  })
+
+  it('colors a real gain or loss', () => {
+    expect(profitTone(1)).toBe('pos')
+    expect(profitTone(2500)).toBe('pos')
+    expect(profitTone(-1)).toBe('neg')
+    expect(profitTone(-2500)).toBe('neg')
   })
 })

@@ -7,7 +7,7 @@ import { useSettings } from '../../data/hooks'
 import { useMoney } from '../../data/money'
 import { discTitle } from '../../domain/discs'
 import { rundownLines } from '../../domain/money/business'
-import { formatCents, formatCentsShort } from '../../domain/money/format'
+import { formatCents, formatCentsShort, profitTone } from '../../domain/money/format'
 import { businessKpis, byMold, byMonth, byPlatform, inventoryKpis, presetRange, sellThrough, staleListings, type DateRange } from '../../domain/money/kpis'
 import { ColumnChart, RankChart } from '../../ui/BarChart'
 import { EmptyState } from '../../ui/EmptyState'
@@ -18,13 +18,20 @@ type Preset = 'month' | '30d' | 'ytd' | 'all' | 'custom'
 const PRESET_LABEL: Record<Preset, string> = { month: 'This month', '30d': 'Last 30 days', ytd: 'This year', all: 'All time', custom: 'Custom' }
 const RANGE_KEY = 'pphh.business.range'
 
-const pct = (x: number | null) => (x == null ? '·' : `${Math.round(x * 100)}%`)
+const pct = (x: number) => `${Math.round(x * 100)}%`
+/** Margin and ROI need a sale with a known cost. Say so instead of showing dots. */
+const rateSub = (margin: number | null, roi: number | null) => {
+  const parts = []
+  if (margin != null) parts.push(`Margin ${pct(margin)}`)
+  if (roi != null) parts.push(`ROI ${pct(roi)}`)
+  return parts.length ? parts.join(' · ') : 'No sale with a known cost yet'
+}
 const monthLabel = (key: string) => {
   const [y, m] = key.split('-')
   return new Date(Number(y), Number(m) - 1, 1).toLocaleString('en-US', { month: 'short' }) + (key.endsWith('-01') ? ` ${y!.slice(2)}` : '')
 }
 
-function Tile({ label, value, sub, tone }: { label: string; value: string; sub?: string; tone?: 'pos' | 'neg' }) {
+function Tile({ label, value, sub, tone }: { label: string; value: string; sub?: string; tone?: '' | 'pos' | 'neg' }) {
   return (
     <div className="card kpi">
       <span className="kpi-label">{label}</span>
@@ -136,14 +143,14 @@ export function Business() {
       {actions}
 
       <section className="kpis">
-        <Tile label="Profit" value={formatCents(k.realizedProfit)} tone={k.realizedProfit >= 0 ? 'pos' : 'neg'} sub={`Margin ${pct(k.margin)} · ROI ${pct(k.roi)}`} />
-        <Tile label="Discs sold" value={String(k.discsSold)} sub={k.personalCollectionSales ? `${k.personalCollectionSales} from his collection` : k.tradeSales ? `${k.tradeSales} by trade` : undefined} />
+        <Tile label="Profit" value={formatCents(k.realizedProfit)} tone={profitTone(k.realizedProfit)} sub={rateSub(k.margin, k.roi)} />
+        <Tile label="Discs sold" value={String(k.discsSold)} sub={k.personalCollectionSales ? `${k.personalCollectionSales} from the collection` : k.tradeSales ? `${k.tradeSales} by trade` : undefined} />
         <Tile label="Revenue" value={formatCentsShort(k.revenue)} sub={`Cost of discs ${formatCentsShort(k.cogs)}`} />
         <Tile label="Fees" value={formatCentsShort(k.fees)} sub={`Shipping net ${formatCentsShort(k.shippingNet)}`} />
         <Tile label="In stock at cost" value={formatCentsShort(inv.inventoryAtCost)} sub={`${inv.flipCount} flips${inv.flipsWithUnknownCost ? `, ${inv.flipsWithUnknownCost} cost unknown` : ''}`} />
-        <Tile label="Est. value (guess)" value={inv.estimatedCount ? formatCentsShort(inv.estimatedValue) : '·'} sub={inv.estimatedCount ? `${inv.estimatedCount} discs estimated` : 'No estimates yet'} />
+        <Tile label="Est. value (guess)" value={inv.estimatedCount ? formatCentsShort(inv.estimatedValue) : 'None'} sub={inv.estimatedCount ? `${inv.estimatedCount} discs estimated` : 'No estimates yet'} />
         <Tile label="Listed" value={String(inv.listedCount)} sub={stale.length ? `${stale.length} stale` : 'None stale'} />
-        <Tile label="Days to sell" value={k.avgDaysToSell == null ? '·' : String(Math.round(k.avgDaysToSell))} sub={`Sell-through ${pct(st)}`} />
+        <Tile label="Days to sell" value={k.avgDaysToSell == null ? 'Not yet' : String(Math.round(k.avgDaysToSell))} sub={st == null ? 'Sell-through needs stock to compare against' : `Sell-through ${pct(st)}`} />
       </section>
 
       {(k.unknownCostSales > 0 || k.refundAdjustments !== 0) && (
