@@ -3,7 +3,7 @@
 import { useMemo, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router'
 import { useCanWrite, useReady } from '../../data/DataProvider'
-import { saveMoney, useMoney, useMoneyRefresh } from '../../data/money'
+import { saveMoney, useCacheMoney, useMoney } from '../../data/money'
 import { draft, newId } from '../../domain/defaults'
 import { discTitle, inCollection } from '../../domain/discs'
 import { suggestedFee } from '../../domain/money/business'
@@ -22,7 +22,7 @@ export function SellFlow() {
   const canWrite = useCanWrite()
   const navigate = useNavigate()
   const toast = useToast()
-  const refresh = useMoneyRefresh()
+  const cacheMoney = useCacheMoney()
   const money = useMoney()
   const [params] = useSearchParams()
   const [discIds, setDiscIds] = useState<string[]>(() => (params.get('disc') ?? '').split(',').filter(Boolean))
@@ -95,8 +95,8 @@ export function SellFlow() {
     setBusy(true)
     try {
       lastPlatform('sell', platformId)
-      await saveMoney(adapter, { tx, lines })
-      await refresh()
+      const { rows } = await saveMoney(adapter, { tx, lines })
+      cacheMoney(rows)
       toast({ text: `Sold. ${preview && !preview.unknown ? `Profit ${formatCents(preview.profit)}.` : ''}` })
       navigate(discs.length === 1 ? `/collection/${discs[0]!.id}` : '/business')
     } catch (e) {

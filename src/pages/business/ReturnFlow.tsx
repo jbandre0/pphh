@@ -3,7 +3,7 @@
 import { useMemo, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { useCanWrite, useReady } from '../../data/DataProvider'
-import { saveMoney, useMoney, useMoneyRefresh } from '../../data/money'
+import { saveMoney, useCacheMoney, useMoney } from '../../data/money'
 import { draft } from '../../domain/defaults'
 import { discTitle } from '../../domain/discs'
 import { allocate } from '../../domain/money/allocate'
@@ -19,7 +19,7 @@ export function ReturnFlow() {
   const canWrite = useCanWrite()
   const navigate = useNavigate()
   const toast = useToast()
-  const refresh = useMoneyRefresh()
+  const cacheMoney = useCacheMoney()
   const money = useMoney()
   const sale = money.transactions.find((t) => t.id === id)
   const saleLines = useMemo(() => money.lines.filter((l) => l.transaction_id === id && l.direction === 'out'), [money.lines, id])
@@ -65,8 +65,8 @@ export function ReturnFlow() {
     if (errs.length) return
     setBusy(true)
     try {
-      await saveMoney(adapter, { tx, lines })
-      await refresh()
+      const { rows } = await saveMoney(adapter, { tx, lines })
+      cacheMoney(rows)
       toast({ text: mode === 'return' ? `Refund saved. ${picked.length} disc${picked.length === 1 ? ' is' : 's are'} back in the hut.` : 'Partial refund saved.' })
       navigate(`/business/tx/${sale!.id}`)
     } catch (e) {

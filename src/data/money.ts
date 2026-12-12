@@ -11,7 +11,7 @@ import { SEED_TAG } from '../domain/seed/generate'
 import type { Disc, Draft, Platform, Transaction, TransactionDisc, Uuid } from '../domain/types'
 import type { DataAdapter } from './adapter'
 import { useReady } from './DataProvider'
-import { keys, useRows } from './hooks'
+import { keys, useRows, useSetRows } from './hooks'
 
 export interface MoneyData {
   ledger: Ledger
@@ -47,26 +47,59 @@ export function useMoney(): MoneyData {
   }, [txs.data, lines.data, discs.data, platforms.data, txs.isLoading, lines.isLoading, discs.isLoading, platforms.isLoading])
 }
 
+const MONEY_TABLES = ['transactions', 'transaction_discs', 'discs', 'platforms', 'wishlist_items'] as const
+type MoneyTable = (typeof MONEY_TABLES)[number]
+
+/**
+ * Throw away cached tables so they are read again. Name the tables that
+ * actually changed: every one listed costs a full read. A write that went
+ * through saveMoney, deleteTransaction or restoreTransaction should call
+ * useCacheMoney with their rows instead, which costs nothing.
+ */
 export function useMoneyRefresh() {
   const { adapter } = useReady()
   const qc = useQueryClient()
-  return () =>
-    Promise.all(
-      (['transactions', 'transaction_discs', 'discs', 'platforms', 'wishlist_items'] as const).map((t) =>
-        qc.invalidateQueries({ queryKey: keys.rows(adapter.householdId, t) }),
-      ),
-    )
+  return (tables: readonly MoneyTable[] = MONEY_TABLES) =>
+    Promise.all(tables.map((t) => qc.invalidateQueries({ queryKey: keys.rows(adapter.householdId, t) })))
 }
 
-/** Make disc statuses agree with the ledger for the given discs. */
-export async function syncStatuses(adapter: DataAdapter, discIds: Iterable<Uuid>): Promise<void> {
-  const touched = new Set(discIds)
-  if (!touched.size) return
-  const [transactions, lines, discs] = await Promise.all([adapter.list('transactions'), adapter.list('transaction_discs'), adapter.list('discs')])
-  const ledger = buildLedger({ transactions, lines, discs })
-  for (const fix of statusFixes(discs, ledger, touched)) {
-    await adapter.update('discs', fix.id, { status: fix.status })
+/** The three tables a money write touches, as they stand after it. */
+export interface MoneyRows {
+  transactions: Transaction[]
+  transaction_discs: TransactionDisc[]
+  discs: Disc[]
+}
+
+/** Put the rows a money write returned into the cache, with no read at all. */
+export function useCacheMoney() {
+  const setRows = useSetRows()
+  return (rows: MoneyRows) => {
+    setRows('transactions', rows.transactions)
+    setRows('transaction_discs', rows.transaction_discs)
+    setRows('discs', rows.discs)
   }
+}
+
+/**
+ * Make disc statuses agree with the ledger for the given discs, and hand back
+ * the three tables as they now stand. The caller has just paid for these
+ * reads, so it should put them in the cache rather than invalidate and read
+ * them a second time.
+ */
+export async function syncStatuses(adapter: DataAdapter, discIds: Iterable<Uuid>): Promise<MoneyRows> {
+  const [transactions, transaction_discs, discs] = await Promise.all([
+    adapter.list('transactions'),
+    adapter.list('transaction_discs'),
+    adapter.list('discs'),
+  ])
+  const touched = new Set(discIds)
+  if (!touched.size) return { transactions, transaction_discs, discs }
+  const ledger = buildLedger({ transactions, lines: transaction_discs, discs })
+  const fixed = new Map<Uuid, Disc>()
+  for (const fix of statusFixes(discs, ledger, touched)) {
+    fixed.set(fix.id, await adapter.update('discs', fix.id, { status: fix.status }))
+  }
+  return { transactions, transaction_discs, discs: fixed.size ? discs.map((d) => fixed.get(d.id) ?? d) : discs }
 }
 
 export interface MoneyWrite {
@@ -76,7 +109,7 @@ export interface MoneyWrite {
   discPatches?: Array<{ id: Uuid; patch: Partial<Disc> }>
 }
 
-export async function saveMoney(adapter: DataAdapter, w: MoneyWrite): Promise<Transaction> {
+export async function saveMoney(adapter: DataAdapter, w: MoneyWrite): Promise<{ tx: Transaction; rows: MoneyRows }> {
   if (w.newDiscs?.length) await adapter.upsert('discs', w.newDiscs)
   const [tx] = await adapter.upsert('transactions', w.tx)
   if (w.lines.length) {
@@ -86,24 +119,28 @@ export async function saveMoney(adapter: DataAdapter, w: MoneyWrite): Promise<Tr
     )
   }
   for (const p of w.discPatches ?? []) await adapter.update('discs', p.id, p.patch)
-  await syncStatuses(adapter, w.lines.map((l) => l.disc_id))
-  return tx!
+  const rows = await syncStatuses(adapter, w.lines.map((l) => l.disc_id))
+  return { tx: tx!, rows }
 }
 
 /** Soft delete a transaction and its lines. Returns an undo. */
-export async function deleteTransaction(adapter: DataAdapter, tx: Transaction, lines: TransactionDisc[]): Promise<() => Promise<void>> {
+export async function deleteTransaction(
+  adapter: DataAdapter,
+  tx: Transaction,
+  lines: TransactionDisc[],
+): Promise<{ rows: MoneyRows; undo: () => Promise<MoneyRows> }> {
   const mine = lines.filter((l) => l.transaction_id === tx.id)
   await adapter.delete('transaction_discs', mine.map((l) => l.id))
   await adapter.delete('transactions', tx.id)
-  await syncStatuses(adapter, mine.map((l) => l.disc_id))
-  return () => restoreTransaction(adapter, tx.id)
+  const rows = await syncStatuses(adapter, mine.map((l) => l.disc_id))
+  return { rows, undo: () => restoreTransaction(adapter, tx.id) }
 }
 
-export async function restoreTransaction(adapter: DataAdapter, txId: Uuid): Promise<void> {
+export async function restoreTransaction(adapter: DataAdapter, txId: Uuid): Promise<MoneyRows> {
   const lines = (await adapter.list('transaction_discs', { includeDeleted: true })).filter((l) => l.transaction_id === txId)
   await adapter.restore('transactions', txId)
   await adapter.restore('transaction_discs', lines.map((l) => l.id))
-  await syncStatuses(adapter, lines.map((l) => l.disc_id))
+  return syncStatuses(adapter, lines.map((l) => l.disc_id))
 }
 
 /** First visit to Business: create the usual platforms (fees at 0 until he sets them). */

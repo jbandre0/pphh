@@ -3,7 +3,7 @@
 import { useMemo, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router'
 import { useCanWrite, useReady } from '../../data/DataProvider'
-import { saveMoney, useMoney, useMoneyRefresh } from '../../data/money'
+import { saveMoney, useCacheMoney, useMoney } from '../../data/money'
 import { draft, newId } from '../../domain/defaults'
 import { discTitle, inCollection } from '../../domain/discs'
 import { formatCents } from '../../domain/money/format'
@@ -20,7 +20,7 @@ export function BuyFlow() {
   const canWrite = useCanWrite()
   const navigate = useNavigate()
   const toast = useToast()
-  const refresh = useMoneyRefresh()
+  const cacheMoney = useCacheMoney()
   const money = useMoney()
   const [params] = useSearchParams()
   const [existingIds, setExistingIds] = useState<string[]>(() => (params.get('disc') ?? '').split(',').filter(Boolean))
@@ -78,13 +78,13 @@ export function BuyFlow() {
     try {
       lastPlatform('buy', platformId)
       const source = seller.trim() || platformName
-      await saveMoney(adapter, {
+      const { rows } = await saveMoney(adapter, {
         tx,
         lines,
         newDiscs: newDiscs.map((d) => ({ ...d, acquired_on: date, acquired_source_name: source, acquired_source_type: platformName === 'Local cash' ? 'individual' : null })),
         discPatches: existing.filter((d) => !d.acquired_on).map((d) => ({ id: d.id, patch: { acquired_on: date, acquired_source_name: d.acquired_source_name ?? source } })),
       })
-      await refresh()
+      cacheMoney(rows)
       toast({ text: `Purchase saved: ${items.length} disc${items.length === 1 ? '' : 's'}, ${formatCents(total)} all in.` })
       navigate(items.length === 1 && existing.length === 1 ? `/collection/${existing[0]!.id}` : '/business/ledger')
     } catch (e) {

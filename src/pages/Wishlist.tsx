@@ -4,8 +4,8 @@ import { useMemo, useState } from 'react'
 import { Link } from 'react-router'
 import { useCanWrite, useReady } from '../data/DataProvider'
 import { useMoldIndex } from '../data/discOps'
-import { useRows } from '../data/hooks'
-import { saveMoney, useMoney, useMoneyRefresh } from '../data/money'
+import { useCacheRows, useRows } from '../data/hooks'
+import { saveMoney, useCacheMoney, useMoney, useMoneyRefresh } from '../data/money'
 import { brandOptions, plasticFits, plasticOptions, sameBrand } from '../domain/catalog/brandSuggest'
 import { findMold } from '../domain/catalog/suggest'
 import { draft, newId } from '../domain/defaults'
@@ -54,7 +54,7 @@ function WishForm({ item, onDone }: { item: WishlistItem | 'new'; onDone: () => 
         }
         if (item === 'new') await adapter.upsert('wishlist_items', draft('wishlist_items', fields))
         else await adapter.update('wishlist_items', item.id, fields)
-        await refresh()
+        await refresh(['wishlist_items'])
         onDone()
       }}
     >
@@ -96,7 +96,8 @@ function WishForm({ item, onDone }: { item: WishlistItem | 'new'; onDone: () => 
 function FoundIt({ item, onDone }: { item: WishlistItem; onDone: () => void }) {
   usePlatforms()
   const { adapter } = useReady()
-  const refresh = useMoneyRefresh()
+  const cacheMoney = useCacheMoney()
+  const cacheRows = useCacheRows()
   const money = useMoney()
   const index = useMoldIndex()
   const toast = useToast()
@@ -167,12 +168,13 @@ function FoundIt({ item, onDone }: { item: WishlistItem; onDone: () => void }) {
             if (p! > 0 || s! > 0) {
               const tx = draft('transactions', { type: 'buy', occurred_on: date, amount_cents: p!, shipping_paid_cents: s!, platform_id: platformId || null, counterparty: seller.trim() || null, notes: 'From the wishlist' })
               txId = tx.id
-              await saveMoney(adapter, { tx, lines: [{ disc_id: discId, direction: 'in', allocated_cents: p! }], newDiscs: [disc] })
+              const { rows } = await saveMoney(adapter, { tx, lines: [{ disc_id: discId, direction: 'in', allocated_cents: p! }], newDiscs: [disc] })
+              cacheMoney(rows)
             } else {
-              await adapter.upsert('discs', disc)
+              const [created] = await adapter.upsert('discs', disc)
+              cacheRows('discs', created!)
             }
-            await adapter.update('wishlist_items', item.id, { status: 'acquired', acquired_disc_id: discId, acquired_transaction_id: txId })
-            await refresh()
+            cacheRows('wishlist_items', await adapter.update('wishlist_items', item.id, { status: 'acquired', acquired_disc_id: discId, acquired_transaction_id: txId }))
             toast({ text: `${wishTitle(item)} is in the hut.` })
             onDone()
           } catch (e) {
@@ -271,7 +273,7 @@ export function Wishlist() {
                     className="link-btn"
                     onClick={async () => {
                       await adapter.update('wishlist_items', w.id, { status: 'wanted' })
-                      await refresh()
+                      await refresh(['wishlist_items'])
                     }}
                   >
                     Want again
@@ -294,11 +296,11 @@ export function Wishlist() {
                 onClick={async () => {
                   const w = editing
                   await adapter.update('wishlist_items', w.id, { status: 'dropped' })
-                  await refresh()
+                  await refresh(['wishlist_items'])
                   setEditing(null)
                   toast({
                     text: 'Dropped from the list.',
-                    action: { label: 'Undo', run: async () => { await adapter.update('wishlist_items', w.id, { status: 'wanted' }); await refresh() } },
+                    action: { label: 'Undo', run: async () => { await adapter.update('wishlist_items', w.id, { status: 'wanted' }); await refresh(['wishlist_items']) } },
                   })
                 }}
               >

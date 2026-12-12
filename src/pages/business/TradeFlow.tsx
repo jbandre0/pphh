@@ -3,7 +3,7 @@
 import { useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router'
 import { useCanWrite, useReady } from '../../data/DataProvider'
-import { saveMoney, useMoney, useMoneyRefresh } from '../../data/money'
+import { saveMoney, useCacheMoney, useMoney } from '../../data/money'
 import { draft, newId } from '../../domain/defaults'
 import { discTitle, inCollection } from '../../domain/discs'
 import { centsToInput, formatCents, parseDollars } from '../../domain/money/format'
@@ -19,7 +19,7 @@ export function TradeFlow() {
   const canWrite = useCanWrite()
   const navigate = useNavigate()
   const toast = useToast()
-  const refresh = useMoneyRefresh()
+  const cacheMoney = useCacheMoney()
   const money = useMoney()
   const [params] = useSearchParams()
   const [outIds, setOutIds] = useState<string[]>(() => (params.get('disc') ?? '').split(',').filter(Boolean))
@@ -78,12 +78,12 @@ export function TradeFlow() {
     if (errs.length) return
     setBusy(true)
     try {
-      await saveMoney(adapter, {
+      const { rows } = await saveMoney(adapter, {
         tx,
         lines,
         newDiscs: newIns.map((d) => ({ ...d, acquired_on: date, acquired_source_type: 'trade', acquired_source_name: who.trim() || null, previous_owner: who.trim() || null })),
       })
-      await refresh()
+      cacheMoney(rows)
       toast({ text: 'Trade saved.' })
       navigate('/business/ledger')
     } catch (e) {

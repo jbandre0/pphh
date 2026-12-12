@@ -25,15 +25,20 @@ export async function startAudit(
   return audit!.id
 }
 
+const AUDIT_TABLES = ['inventory_audits', 'inventory_audit_items', 'discs', 'bag_slots'] as const
+type AuditTable = (typeof AUDIT_TABLES)[number]
+
+/**
+ * Throw away cached tables so they are read again. Name the tables that
+ * actually changed: every one listed costs a full read, and discs is the
+ * whole collection. A change to a single row should go into the cache with
+ * useCacheRows instead, which costs nothing.
+ */
 export function useAuditRefresh() {
   const { adapter } = useReady()
   const qc = useQueryClient()
-  return () =>
-    Promise.all(
-      (['inventory_audits', 'inventory_audit_items', 'discs', 'bag_slots'] as const).map((t) =>
-        qc.invalidateQueries({ queryKey: keys.rows(adapter.householdId, t) }),
-      ),
-    )
+  return (tables: readonly AuditTable[] = AUDIT_TABLES) =>
+    Promise.all(tables.map((t) => qc.invalidateQueries({ queryKey: keys.rows(adapter.householdId, t) })))
 }
 
 export function LocationView() {

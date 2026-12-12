@@ -5,7 +5,7 @@ import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { useCanWrite, useReady } from '../../data/DataProvider'
 import { useOnline } from '../../data/offline'
-import { deleteTransaction, restoreTransaction, syncStatuses, useMoney, useMoneyRefresh } from '../../data/money'
+import { deleteTransaction, restoreTransaction, syncStatuses, useCacheMoney, useMoney } from '../../data/money'
 import { discTitle } from '../../domain/discs'
 import { centsToInput, formatCents, profitTone } from '../../domain/money/format'
 import { Field } from '../../ui/Form'
@@ -33,7 +33,7 @@ export function TxDetail() {
   const canWrite = useCanWrite()
   const navigate = useNavigate()
   const toast = useToast()
-  const refresh = useMoneyRefresh()
+  const cacheMoney = useCacheMoney()
   const money = useMoney()
   const [editing, setEditing] = useState(false)
   const all = useQuery({
@@ -172,10 +172,10 @@ export function TxDetail() {
             style={{ flex: 1 }}
             onClick={async () => {
               if (refunds.length && !confirm('This sale has refunds. Deleting it leaves those refunds pointing at nothing. Delete anyway?')) return
-              const undo = await deleteTransaction(adapter, tx, money.lines)
-              await refresh()
+              const { rows, undo } = await deleteTransaction(adapter, tx, money.lines)
+              cacheMoney(rows)
               await all.refetch()
-              toast({ text: 'Deleted. It stays in the history.', action: { label: 'Undo', run: async () => { await undo(); await refresh(); await all.refetch() } } })
+              toast({ text: 'Deleted. It stays in the history.', action: { label: 'Undo', run: async () => { cacheMoney(await undo()); await all.refetch() } } })
             }}
           >
             Delete
@@ -187,8 +187,7 @@ export function TxDetail() {
           type="button"
           className="btn btn-primary"
           onClick={async () => {
-            await restoreTransaction(adapter, tx.id)
-            await refresh()
+            cacheMoney(await restoreTransaction(adapter, tx.id))
             await all.refetch()
             toast({ text: 'Restored.' })
           }}
@@ -229,7 +228,7 @@ export function TxDetail() {
 function EditTx({ txId, onDone }: { txId: string; onDone: () => void }) {
   const { adapter } = useReady()
   const money = useMoney()
-  const refresh = useMoneyRefresh()
+  const cacheMoney = useCacheMoney()
   const toast = useToast()
   const tx = money.transactions.find((t) => t.id === txId)!
   const lines = money.lines.filter((l) => l.transaction_id === txId)
@@ -263,8 +262,7 @@ function EditTx({ txId, onDone }: { txId: string; onDone: () => void }) {
             : {}),
         })
         if (single && vals[0] !== lines[0]!.allocated_cents) await adapter.update('transaction_discs', lines[0]!.id, { allocated_cents: vals[0]! })
-        await syncStatuses(adapter, lines.map((l) => l.disc_id))
-        await refresh()
+        cacheMoney(await syncStatuses(adapter, lines.map((l) => l.disc_id)))
         setBusy(false)
         toast({ text: 'Saved. The old version is kept in the history.' })
         onDone()

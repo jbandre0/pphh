@@ -43,6 +43,48 @@ export function useUpdateSettings() {
   })
 }
 
+/**
+ * Replace a cached table with rows just read from the adapter. Use it when a
+ * write already paid for a full read: throwing the table away and letting
+ * React Query fetch it again doubles the traffic for nothing.
+ */
+export function useSetRows() {
+  const { adapter } = useReady()
+  const qc = useQueryClient()
+  return function setRows<T extends TableName>(table: T, rows: RowOf<T>[]): void {
+    qc.setQueryData(keys.rows(adapter.householdId, table), rows)
+  }
+}
+
+/**
+ * A cached list with saved rows folded in: each one replaces the row of the
+ * same id or joins the end, and anything soft-deleted drops out, which is
+ * what list() would have done. Order is otherwise kept.
+ */
+export function mergeRows<R extends { id: string; deleted_at: string | null }>(cur: R[], incoming: R[]): R[] {
+  const byId = new Map(incoming.map((r) => [r.id, r]))
+  const seen = new Set(cur.map((r) => r.id))
+  const next = cur.map((r) => byId.get(r.id) ?? r)
+  for (const r of incoming) if (!seen.has(r.id)) next.push(r)
+  return next.filter((r) => !r.deleted_at)
+}
+
+/**
+ * Put rows the adapter just returned into the cached table, in place. A
+ * table that is not cached is left alone: the next read fetches it.
+ */
+export function useCacheRows() {
+  const { adapter } = useReady()
+  const qc = useQueryClient()
+  return function cacheRows<T extends TableName>(table: T, rows: RowOf<T> | RowOf<T>[]): void {
+    const incoming = Array.isArray(rows) ? rows : [rows]
+    if (!incoming.length) return
+    qc.setQueryData(keys.rows(adapter.householdId, table), (cur: RowOf<T>[] | undefined) =>
+      cur ? (mergeRows(cur, incoming) as RowOf<T>[]) : cur,
+    )
+  }
+}
+
 /** Invalidate every cached table after a bulk change (seed, import). */
 export function useInvalidateAll() {
   const qc = useQueryClient()

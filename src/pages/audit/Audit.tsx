@@ -5,7 +5,7 @@ import { Link, useNavigate, useParams } from 'react-router'
 import { addToBag } from '../../data/bagOps'
 import { useCanWrite, useReady } from '../../data/DataProvider'
 import { bulkPatchDiscs } from '../../data/discOps'
-import { useRows } from '../../data/hooks'
+import { useCacheRows, useRows } from '../../data/hooks'
 import { auditCounts, planAuditOutcome, type MissingAction } from '../../domain/audit'
 import { bagOrder } from '../../domain/bags/analysis'
 import { draft } from '../../domain/defaults'
@@ -143,6 +143,7 @@ export function AuditRun() {
   const navigate = useNavigate()
   const toast = useToast()
   const refresh = useAuditRefresh()
+  const cacheRows = useCacheRows()
   const audits = useRows('inventory_audits')
   const items = useRows('inventory_audit_items')
   const discs = useRows('discs')
@@ -176,10 +177,14 @@ export function AuditRun() {
     : (bags.data?.find((b) => b.id === audit.bag_id)?.name ?? 'Bag')
   const done = !!audit.completed_at
 
+  // One tap changes one row in one table. Put the saved row straight into
+  // the cache: reloading all four tables, discs included, for every disc on
+  // a shelf is the difference between a check that keeps up and one that
+  // stutters.
   const setResult = async (item: InventoryAuditItem, result: InventoryAuditItem['result']) => {
     if (!canWrite || done) return
-    await adapter.update('inventory_audit_items', item.id, { result: item.result === result ? 'pending' : result })
-    await refresh()
+    const saved = await adapter.update('inventory_audit_items', item.id, { result: item.result === result ? 'pending' : result })
+    cacheRows('inventory_audit_items', saved)
   }
 
   async function finish() {
@@ -254,7 +259,7 @@ export function AuditRun() {
                   aria-label="Remove"
                   onClick={async () => {
                     await adapter.delete('inventory_audit_items', item.id)
-                    await refresh()
+                    await refresh(['inventory_audit_items'])
                   }}
                 >
                   ✕
@@ -283,8 +288,8 @@ export function AuditRun() {
         onClose={() => setFinding(false)}
         exclude={new Set(mine.map((i) => i.disc_id))}
         onPick={async (d) => {
-          await adapter.upsert('inventory_audit_items', draft('inventory_audit_items', { audit_id: audit.id, disc_id: d.id, result: 'misplaced', found_location_id: audit.location_id }))
-          await refresh()
+          const [added] = await adapter.upsert('inventory_audit_items', draft('inventory_audit_items', { audit_id: audit.id, disc_id: d.id, result: 'misplaced', found_location_id: audit.location_id }))
+          cacheRows('inventory_audit_items', added!)
           setFinding(false)
           toast({ text: `${discTitle(d)} noted as found here.` })
         }}

@@ -687,3 +687,67 @@ on its own band flush to the nav with no rows peeking through, and "Remove
 money example" cleared 45 stranded transactions in one press. 243 tests,
 typecheck and build pass. axe found no violations on Business, Collection,
 the full disc form or Inventory.
+
+## Cutting the refetch storm (2026-12-11)
+
+Every write invalidated whole tables and let React Query read them back.
+A write knows what it changed, and often already holds the new rows, so most
+of those reads bought nothing.
+
+**D97. An inventory tap writes one row and caches it.** Tapping "Here" saved
+one audit item and then invalidated four tables: the audits, the items, all
+the discs and the bag slots. An 82 disc shelf meant 82 writes and 328 full
+table reads, 82 of them the entire collection. The tap now puts the row the
+adapter returned straight into the cached table with `useCacheRows`
+(`src/data/hooks.ts`) and reads nothing. Same for noting a disc found that
+was not expected. Finishing a check still invalidates everything: it moves
+discs between locations and bags, so the whole picture changes.
+
+**D98. Money writes hand back the rows they already read.** `syncStatuses`
+reads transactions, lines and discs to work out which statuses need fixing.
+Afterwards the caller invalidated five tables, so three of them were read a
+second time and two (platforms, wishlist items) had not changed at all. One
+sale cost eight full table reads. `syncStatuses` now returns those three
+tables with its own status fixes folded in, `saveMoney`, `deleteTransaction`
+and `restoreTransaction` pass them up, and the screens put them in the cache
+with `useCacheMoney`. One sale now costs three reads, and they are the same
+authoritative reads as before: nothing is guessed from what the client
+thought it knew, so a second device's changes still land.
+
+**D99. The two refresh helpers take a table list.** `useMoneyRefresh` and
+`useAuditRefresh` still default to every table, so nothing changed by
+accident, but the callers that touch one table now say so. Wishlist edits
+invalidate wishlist items alone instead of five tables.
+
+**Measured** in the browser at 375x812 with 500 test discs, same machine and
+session, two fresh checks of near identical size (69 and 73 discs), 30 taps
+each, timed from the tap to the row showing it:
+
+| | median | mean | 90th | worst |
+| --- | --- | --- | --- | --- |
+| Before | 12.1 ms | 15.4 ms | 34.6 ms | 44.1 ms |
+| After | 4.9 ms | 7.0 ms | 12.1 ms | 25.1 ms |
+
+That is on-device IndexedDB on a fast machine, where a table read is cheap.
+On Supabase over a phone connection each of those four invalidations is a
+round trip, so the real saving is 4 requests per tap gone, about 328 across
+a shelf, and 5 of 8 gone per sale.
+
+**Checked** that the cache tells the truth: 9 here and 3 missing survived a
+hard reload, finishing marked the 3 lost and dropped the location from 70 to
+67 discs, a $30 sale moved the dashboard from 8 sold and $217.99 to 9 and
+$247.99 with profit correctly unchanged (that disc had no cost recorded),
+and a hard reload of the dashboard gave the same figures. Deleting the sale
+through the ledger worked on the same cached path. The money example on its
+own reads $19.81 all time, matching the fixture. 256 tests, typecheck and
+build pass.
+
+### New tests
+
+- `src/data/hooks.test.ts`: `mergeRows` keeps order, replaces by id, appends
+  what it has not seen and drops soft-deleted rows; and folding a saved row
+  into a cached list gives exactly what reading the table again gives, for
+  an update and for a delete.
+- `src/data/money.test.ts`: `saveMoney` reads the three tables once each and
+  no more, hands back rows a fresh read agrees with, and includes the status
+  its own sync just set. Same for delete and restore.
