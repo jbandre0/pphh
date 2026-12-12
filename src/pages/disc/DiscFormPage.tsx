@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
-import { useCanWrite } from '../../data/DataProvider'
+import { useCanWrite, useReady } from '../../data/DataProvider'
+import { saveNewDiscs, useMoldIndex, useRefreshAfterBulk } from '../../data/discOps'
 import { useRows } from '../../data/hooks'
 import { useUpsert } from '../../data/mutations'
 import { brandOptions, plasticFits, plasticOptions, sameBrand } from '../../domain/catalog/brandSuggest'
@@ -9,6 +10,7 @@ import { draft } from '../../domain/defaults'
 import { CONDITION_LABEL, STATUS_LABEL, TYPE_LABEL } from '../../domain/discs'
 import { discToForm, formToDraft, learnFromCollection, type DiscFormErrors, type DiscFormValues } from '../../domain/discForm'
 import { facets } from '../../domain/filters'
+import { parseDollars } from '../../domain/money/format'
 import { CONDITIONS, DISC_STATUSES, DISC_TYPES, type Disc, type LocationKind } from '../../domain/types'
 import { Field, FormSection, Segmented, TextField } from '../../ui/Form'
 import { SignedNumberInput } from '../../ui/SignedNumberInput'
@@ -111,15 +113,19 @@ export function DiscFormPage() {
   const navigate = useNavigate()
   const toast = useToast()
   const canWrite = useCanWrite()
+  const { adapter } = useReady()
   const discs = useRows('discs')
   const locations = useRows('locations')
   const save = useUpsert('discs')
   const conditionLog = useUpsert('disc_condition_log')
+  const moldIndex = useMoldIndex()
+  const refreshAfterBulk = useRefreshAfterBulk()
 
   const existing: Disc | undefined = id ? discs.data?.find((d) => d.id === id) : undefined
   const base = useMemo(() => existing ?? draft('discs'), [existing])
   const [v, setV] = useState<DiscFormValues | null>(null)
-  const [errors, setErrors] = useState<DiscFormErrors>({})
+  const [paid, setPaid] = useState('')
+  const [errors, setErrors] = useState<DiscFormErrors & { paid?: string }>({})
   const [addingLocation, setAddingLocation] = useState(false)
   const [learned, setLearned] = useState<string | null>(null)
 
@@ -156,15 +162,25 @@ export function DiscFormPage() {
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault()
     const { draft: d, errors: errs } = formToDraft(values, base)
-    setErrors(errs)
-    if (Object.keys(errs).length) {
+    const price = existing ? null : parseDollars(paid)
+    const allErrs: typeof errors = { ...errs }
+    if (Number.isNaN(price)) allErrs.paid = 'Enter a dollar amount like 15 or 14.99'
+    setErrors(allErrs)
+    if (Object.keys(allErrs).length) {
       toast({ text: 'A few fields need a look.' })
       return
     }
     const conditionChanged = existing && existing.condition !== d.condition
     if (conditionChanged || (!existing && d.condition)) d.condition_updated_at = new Date().toISOString()
+    if (!existing && d.condition && !d.condition_acquired) d.condition_acquired = d.condition
+    if (price != null && !d.acquired_on) d.acquired_on = new Date().toISOString().slice(0, 10)
     try {
-      const [row] = await save.mutateAsync(d)
+      // A new disc goes through the same door as quick add, so a price
+      // becomes a purchase and an unknown mold is remembered either way.
+      const row = existing
+        ? (await save.mutateAsync(d))[0]
+        : (await saveNewDiscs(adapter, [{ draft: d, pricePaidCents: price }], moldIndex))[0]
+      if (!existing) await refreshAfterBulk()
       if (conditionChanged) {
         await conditionLog.mutateAsync(
           draft('disc_condition_log', { disc_id: row!.id, condition: d.condition, wear_notes: d.wear_notes }),
@@ -336,7 +352,9 @@ export function DiscFormPage() {
         </div>
       </FormSection>
 
-      <FormSection title="Where it came from" summary="Date, source, new or used">
+      {/* Price is named in the summary when the box is there: the section is
+          closed to start with, so a field nobody knows about is no field. */}
+      <FormSection title="Where it came from" summary={existing ? 'Date, source, new or used' : 'Date, source, price, new or used'}>
         <TextField label="Date acquired" value={values.acquired_on} onChange={(x) => set('acquired_on', x)} type="date" error={errors.acquired_on} />
         <Field label="Source" htmlFor="src">
           <select id="src" className="select" value={values.acquired_source_type} onChange={(e) => set('acquired_source_type', e.target.value)}>
@@ -363,7 +381,19 @@ export function DiscFormPage() {
         </Field>
         <TextField label="Previous owner" value={values.previous_owner} onChange={(x) => set('previous_owner', x)} />
         <TextField label="Acquisition notes" value={values.acquisition_notes} onChange={(x) => set('acquisition_notes', x)} className="span-2" />
-        <p className="hint span-2">To record what you paid, save the disc, open it, and tap "Record what you paid" under Money.</p>
+        {existing ? (
+          <p className="hint span-2">To change what you paid, open the disc and use the Money section.</p>
+        ) : (
+          <TextField
+            label="Paid ($)"
+            value={paid}
+            onChange={setPaid}
+            error={errors.paid}
+            inputMode="decimal"
+            placeholder="Optional"
+            hint="Records the purchase too"
+          />
+        )}
       </FormSection>
 
       <FormSection title="Extras" summary="Stamp, tags, special, value, notes">

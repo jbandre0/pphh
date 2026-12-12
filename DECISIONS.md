@@ -834,3 +834,53 @@ tall and axe found no violations. 266 tests, typecheck and build pass.
 `src/domain/audit.test.ts`: `withoutLocation` picks discs in the hut with no
 location, leaves out sold, lost and gifted ones, and is empty both when every
 disc has a spot and when there are no discs at all.
+
+## What you paid, on the full form (2026-12-13)
+
+**D104. The full disc form takes a price.** Quick add has had a "Paid ($)"
+box since Phase 1b, but the full form, the one you reach from the + button
+and from "Add the first disc", only carried a note telling you to save the
+disc, open it, and record the purchase from the Money section. Three screens
+for a number you had in your hand. The box now sits in "Where it came from",
+next to the date and the source, which is where a price belongs: it is part
+of how the disc arrived. It is optional, and typing something that is not a
+dollar amount keeps you on the form with the same message quick add gives.
+
+The section starts collapsed, so its one-line summary now says "Date,
+source, price, new or used" while the box is there. A field nobody can see
+is no field.
+
+**D105. Only when adding, not when editing.** An existing disc may already
+have a purchase recorded, and a second empty box would either duplicate it
+or quietly do nothing. On edit the hint stays, reworded to point at the
+Money section, and the summary drops "price". Changing a recorded purchase
+stays a Money job, where the ledger can show what is already there.
+
+**D106. Adding a disc goes through one door now.** The full form called
+`useUpsert('discs')` directly while quick add and the import called
+`saveNewDiscs`. For a new disc the full form now calls `saveNewDiscs` too,
+which is what makes the price become a real buy transaction. It also means
+the full form finally remembers molds the catalog does not know, which
+Settings already claimed it did: "New molds you add to the collection are
+remembered here automatically". Editing still goes through the plain upsert,
+since none of that applies. A new disc with a condition now also gets
+`condition_acquired` set, which quick add already did.
+
+**Checked** at 375x812. Adding "Hut Hut Special" with 14.99 landed on the
+disc page reading Cost $14.99 and "Bought 2026-12-12 $14.99", and the buy
+showed in the ledger and on the Business dashboard. Typing "ten bucks" held
+the form, marked the box `aria-invalid` with "Enter a dollar amount like 15
+or 14.99", and saved nothing. Editing that disc showed no box, the reworded
+hint, and a summary without "price". A disc saved with flight numbers and a
+type turned up in Settings, Molds. The input is 16px and 48px tall, and axe
+found no violations. 273 tests, typecheck and build pass.
+
+### New tests
+
+`src/data/discOps.test.ts`, the first direct tests of the add path every
+screen shares: a price becomes a buy transaction of the right amount and
+date and gives the disc a cost basis, no price leaves the ledger with
+nothing on the disc at all, zero is a real purchase of nothing rather than
+unknown, several discs each get their own amount, an unknown mold with
+flight numbers is remembered, a mold the catalog has is not copied, and a
+mold with no numbers is not remembered.
