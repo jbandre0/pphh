@@ -7,10 +7,12 @@ import { useCanWrite, useReady } from '../../data/DataProvider'
 import { setAuditResults } from '../../data/auditOps'
 import { bulkPatchDiscs } from '../../data/discOps'
 import { useCacheRows, useRows } from '../../data/hooks'
-import { auditCounts, planAuditOutcome, type MissingAction } from '../../domain/audit'
+import { auditCounts, planAuditOutcome, withoutLocation, type MissingAction } from '../../domain/audit'
 import { bagOrder } from '../../domain/bags/analysis'
 import { draft } from '../../domain/defaults'
 import { discSubtitle, discTitle, inCollection, searchText } from '../../domain/discs'
+import { normalizeFilters } from '../../domain/filters'
+import { setCollectionState } from '../collection/collectionState'
 import type { Disc, InventoryAuditItem } from '../../domain/types'
 import { EmptyState } from '../../ui/EmptyState'
 import { Icon } from '../../ui/Icon'
@@ -35,6 +37,7 @@ export function AuditHome() {
     for (const d of discs.data ?? []) if (d.location_id && inCollection(d)) m.set(d.location_id, (m.get(d.location_id) ?? 0) + 1)
     return m
   }, [discs.data])
+  const homeless = useMemo(() => withoutLocation(discs.data ?? []).length, [discs.data])
   const lastCheck = (pred: (a: { location_id: string | null; bag_id: string | null }) => boolean) =>
     (audits.data ?? []).filter((a) => a.completed_at && pred(a)).sort((a, b) => b.completed_at!.localeCompare(a.completed_at!))[0]?.completed_at
 
@@ -70,6 +73,26 @@ export function AuditHome() {
               </Link>
             )
           })}
+          {homeless > 0 && (
+            // Not a place, so it goes to the collection filtered to them,
+            // where Select and Move can give them one.
+            <a
+              href="#/collection"
+              onClick={(e) => {
+                e.preventDefault()
+                setCollectionState({ filters: normalizeFilters({ locationIds: ['none'] }), activeViewId: null })
+                navigate('/collection')
+              }}
+            >
+              <Icon name="search" />
+              <span style={{ flex: 1 }}>
+                <span style={{ display: 'block' }}>No spot yet</span>
+                <span className="faint" style={{ fontWeight: 500, fontSize: '0.85rem' }}>
+                  {homeless} disc{homeless === 1 ? '' : 's'} · tap to put {homeless === 1 ? 'it' : 'them'} somewhere
+                </span>
+              </span>
+            </a>
+          )}
         </section>
       )}
 

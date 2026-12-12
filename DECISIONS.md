@@ -792,3 +792,45 @@ axe found no violations. 262 tests, typecheck and build pass.
 and version land on every row, discs tapped earlier keep what they were given,
 undo returns them all to pending, the saved rows fold into a cached list to
 give what a fresh read gives, and an empty sweep writes nothing.
+
+## Discs with no spot (2026-12-12)
+
+**D102. Inventory shows the discs that are nowhere.** The screen was built
+entirely from the locations, so a disc with no `location_id` was counted
+nowhere and could not be reached from the one screen you would go to looking
+for it: with 443 discs it listed 441 across six spots and never mentioned the
+other 2. That matters most right now, while the collection is being typed in
+by hand and a disc can easily be saved before anyone decides where it lives.
+A "No spot yet" row now sits at the end of the Locations card with the count,
+and only when the count is above zero, so it is not noise once everything has
+a home (`withoutLocation` in `src/domain/audit.ts`,
+`src/pages/audit/Audit.tsx`).
+
+**D103. The row goes to the collection, not to a location view.** No spot is
+not a place: there is nothing to walk up to and check, and a read-only list
+would be a dead end. The row sets the collection filter to "no location" and
+opens it, which is already a real screen with Select and Move on it, so the
+discs can be given a spot in the same breath. It is the one row in that card
+that does not lead to `/locations/:id`, which is the honest shape of the
+thing. The filter and the count agree by construction: both mean in the hut
+(owned or listed) with no location.
+
+If there are no locations at all the card is replaced by its empty state,
+which already says to add the shelf, the bin and the car first. That is still
+the right advice, so the row does not appear there.
+
+**Checked** at 375x812 with 500 test discs, where the seed gives every disc a
+spot and the row correctly stayed hidden. Clearing the location on 4 discs
+through Select and Move made the row read "4 discs"; Garage shelf B dropped
+from 80 to 76 and the six locations plus the new row added back up to 453.
+Tapping it opened the collection on exactly those 4 with the filter badge
+showing. Selecting all 4 and moving them to Storage bin 2 took it from 59 to
+63 and the row disappeared. Singular reads "1 disc · tap to put it
+somewhere", plural "3 discs · tap to put them somewhere". The row is 90px
+tall and axe found no violations. 266 tests, typecheck and build pass.
+
+### New tests
+
+`src/domain/audit.test.ts`: `withoutLocation` picks discs in the hut with no
+location, leaves out sold, lost and gifted ones, and is empty both when every
+disc has a spot and when there are no discs at all.

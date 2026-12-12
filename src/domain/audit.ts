@@ -1,6 +1,17 @@
 // Inventory audit: what to change once he has walked a shelf or a bag and
 // tapped each disc as there or missing. Pure, so the outcome is tested.
+import { inCollection } from './discs'
 import type { Disc, InventoryAuditItem, Uuid } from './types'
+
+/**
+ * Discs in the hut with no spot yet. The Inventory screen is built from the
+ * locations, so without this they are counted nowhere and there is no way in
+ * to find them: the one place you would go looking is the one place that
+ * cannot show them.
+ */
+export function withoutLocation(discs: Disc[]): Disc[] {
+  return discs.filter((d) => inCollection(d) && !d.location_id)
+}
 
 export type MissingAction = 'lost' | 'clear_location' | 'leave'
 
