@@ -47,6 +47,15 @@ export function SellFlow() {
   const shipCollC = cents(shipCollected)
   const suggested = suggestedFee(platform, priceC ?? 0, shipCollC ?? 0)
   const feeText = fee ?? (suggested ? centsToInput(suggested) : '')
+  // "Nobody has set eBay's fee" and "local cash takes nothing" both used to
+  // prefill zero and say nothing. Only one of them is the truth.
+  const feeHint = !platform
+    ? undefined
+    : platform.fee_bps == null
+      ? `No fee set for ${platform.name}, so this is not filled in. Type what it cost, or set it in Settings.`
+      : suggested
+        ? `${platform.name} preset suggests ${formatCents(suggested)}`
+        : `${platform.name} takes no cut`
   const items = useMemo(
     () => discs.map((d) => ({ key: d.id, label: discTitle(d), weight: d.list_price_cents ?? d.estimated_value_cents ?? null })),
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -141,7 +150,7 @@ export function SellFlow() {
           label="Fees"
           value={feeText}
           onChange={(v) => setFee(v)}
-          hint={platform && (platform.fee_bps || platform.fee_fixed_cents) ? `${platform.name} preset suggests ${formatCents(suggested)}` : platform ? `Set ${platform.name}'s fee in Settings to fill this in` : undefined}
+          hint={feeHint}
         />
         <MoneyField label="Other costs" value={other} onChange={setOther} hint="Mailer, tape" />
         <DateField value={date} onChange={setDate} />

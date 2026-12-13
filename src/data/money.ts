@@ -4,7 +4,7 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useMemo } from 'react'
 import { draft, newId } from '../domain/defaults'
-import { DEFAULT_PLATFORMS, statusFixes } from '../domain/money/business'
+import { DEFAULT_PLATFORMS, stalePlaceholderFees, statusFixes } from '../domain/money/business'
 import { FIXTURE_DISCS, FIXTURE_SPECS } from '../domain/money/fixture15'
 import { buildLedger, type Ledger } from '../domain/money/ledger'
 import { SEED_TAG } from '../domain/seed/generate'
@@ -143,12 +143,21 @@ export async function restoreTransaction(adapter: DataAdapter, txId: Uuid): Prom
   return syncStatuses(adapter, lines.map((l) => l.disc_id))
 }
 
-/** First visit to Business: create the usual platforms (fees at 0 until he sets them). */
+/**
+ * First visit to Business: create the usual platforms, eBay and Facebook
+ * with no fee set yet. On a later visit, clear a placeholder zero left by
+ * the older seed, which the app would now read as "takes no cut". Says
+ * whether anything changed, so the caller knows to reload.
+ */
 export async function ensurePlatforms(adapter: DataAdapter): Promise<boolean> {
   const all = await adapter.list('platforms', { includeDeleted: true })
-  if (all.length) return false
-  await adapter.upsert('platforms', DEFAULT_PLATFORMS.map((p) => draft('platforms', p)))
-  return true
+  if (!all.length) {
+    await adapter.upsert('platforms', DEFAULT_PLATFORMS.map((p) => draft('platforms', p)))
+    return true
+  }
+  const stale = stalePlaceholderFees(all)
+  for (const p of stale) await adapter.update('platforms', p.id, { fee_bps: null })
+  return stale.length > 0
 }
 
 /** Written into every fixture transaction's notes so it can be found again. */

@@ -7,8 +7,8 @@ import { useSettings, useUpdateSettings } from '../../data/hooks'
 import { useMoney, useMoneyRefresh } from '../../data/money'
 import { useReady } from '../../data/DataProvider'
 import { draft } from '../../domain/defaults'
-import { bpsToPercent, percentToBps } from '../../domain/money/business'
-import { centsToInput, formatCents } from '../../domain/money/format'
+import { bpsToPercent, feeLabel, parseFeePercent } from '../../domain/money/business'
+import { centsToInput } from '../../domain/money/format'
 import type { Platform } from '../../domain/types'
 import { Field } from '../../ui/Form'
 import { Sheet } from '../../ui/Sheet'
@@ -29,12 +29,12 @@ function PlatformEditor({ platform, onDone }: { platform: Platform | 'new'; onDo
       className="stack"
       onSubmit={async (e) => {
         e.preventDefault()
-        const bps = percentToBps(pct)
+        const fee = parseFeePercent(pct)
         const fx = cents(fixed)
         if (!name.trim()) return setError('Give it a name.')
-        if (bps == null) return setError('Percent should be between 0 and 100.')
+        if (fee == null) return setError('Percent should be between 0 and 100.')
         if (fx == null) return setError('Fixed fee should be a dollar amount.')
-        const fields = { name: name.trim(), fee_bps: bps, fee_fixed_cents: fx, is_active: active }
+        const fields = { name: name.trim(), fee_bps: fee.bps, fee_fixed_cents: fee.bps == null ? 0 : fx, is_active: active }
         if (platform === 'new') await adapter.upsert('platforms', draft('platforms', fields))
         else await adapter.update('platforms', platform.id, fields)
         await refresh()
@@ -45,8 +45,8 @@ function PlatformEditor({ platform, onDone }: { platform: Platform | 'new'; onDo
         <input id="pname" className="input" value={name} onChange={(e) => setName(e.target.value)} placeholder="eBay, a Facebook group, disc swap..." />
       </Field>
       <div className="form-grid">
-        <Field label="Fee percent" htmlFor="ppct" hint="Of price plus shipping collected">
-          <input id="ppct" className="input" inputMode="decimal" value={pct} onChange={(e) => setPct(e.target.value)} placeholder="0" />
+        <Field label="Fee percent" htmlFor="ppct" hint="Of price plus shipping collected. Leave blank if you do not know it yet; type 0 if it takes nothing.">
+          <input id="ppct" className="input" inputMode="decimal" value={pct} onChange={(e) => setPct(e.target.value)} placeholder="Not set" />
         </Field>
         <MoneyField label="Fixed fee per sale" value={fixed} onChange={setFixed} />
       </div>
@@ -99,9 +99,7 @@ export function BusinessSettings() {
               {p.name}
               {!p.is_active && <span className="faint"> (hidden)</span>}
             </span>
-            <span className={p.fee_bps || p.fee_fixed_cents ? '' : 'faint'}>
-              {p.fee_bps || p.fee_fixed_cents ? `${bpsToPercent(p.fee_bps)}%${p.fee_fixed_cents ? ` + ${formatCents(p.fee_fixed_cents)}` : ''}` : 'No fee set'}
-            </span>
+            <span className={p.fee_bps == null ? 'faint' : ''}>{feeLabel(p)}</span>
           </button>
         ))}
       </section>

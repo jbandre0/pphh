@@ -2,37 +2,86 @@
 // summary card, disc status from the ledger, and the tax-time CSV.
 import { CONDITION_LABEL } from '../discs'
 import type { Disc, DiscStatus, Platform, Transaction, TransactionDisc, Uuid } from '../types'
-import { centsToInput, formatCentsShort } from './format'
+import { centsToInput, formatCents, formatCentsShort } from './format'
 import type { BusinessKpis } from './kpis'
 import type { Ledger } from './ledger'
 
 /**
  * Prefill for a sale's fee from a platform preset. Applied to the price plus
  * shipping collected (how most marketplaces charge). Only a suggestion: the
- * fee he actually paid is what gets saved.
+ * fee he actually paid is what gets saved. Null when nobody has said what
+ * this platform charges, which is not the same as a fee of nothing.
  */
-export function suggestedFee(platform: Pick<Platform, 'fee_bps' | 'fee_fixed_cents'> | null | undefined, priceCents: number, shippingCollectedCents = 0): number {
-  if (!platform) return 0
+export function suggestedFee(
+  platform: Pick<Platform, 'fee_bps' | 'fee_fixed_cents'> | null | undefined,
+  priceCents: number,
+  shippingCollectedCents = 0,
+): number | null {
+  if (!platform || platform.fee_bps == null) return null
   const base = priceCents + shippingCollectedCents
   if (base <= 0) return 0
   // Round half up to whole cents
   return Math.floor((base * platform.fee_bps + 5000) / 10000) + platform.fee_fixed_cents
 }
 
+/** True once someone has said what this platform charges, zero included. */
+export function feeIsSet(platform: Pick<Platform, 'fee_bps'> | null | undefined): boolean {
+  return platform != null && platform.fee_bps != null
+}
+
+/**
+ * What to show next to a platform's name. "Fee not set" and "No fee" are
+ * different answers: one is a gap, the other is the whole truth.
+ */
+export function feeLabel(platform: Pick<Platform, 'fee_bps' | 'fee_fixed_cents'>): string {
+  if (platform.fee_bps == null) return 'Fee not set'
+  if (platform.fee_bps === 0 && platform.fee_fixed_cents === 0) return 'No fee'
+  const fixed = platform.fee_fixed_cents ? ` + ${formatCents(platform.fee_fixed_cents)}` : ''
+  return `${bpsToPercent(platform.fee_bps)}%${fixed}`
+}
+
+/** Names that shipped with a placeholder fee of 0, before a fee could be unset. */
+const PLACEHOLDER_FEE_NAMES = new Set(['ebay', 'facebook marketplace'])
+
+/**
+ * Platforms whose fee should go back to "not set". Every platform used to be
+ * seeded with a fee of 0, which now reads as "this one takes no cut". For
+ * eBay and Facebook that zero was a placeholder, never a fact, so a row
+ * nobody has edited (still version 1) is cleared. Local cash keeps its zero,
+ * which was always true, and so does any row someone has touched.
+ */
+export function stalePlaceholderFees<T extends Pick<Platform, 'name' | 'fee_bps' | 'fee_fixed_cents' | 'version'>>(platforms: T[]): T[] {
+  return platforms.filter(
+    (p) => p.fee_bps === 0 && p.fee_fixed_cents === 0 && p.version === 1 && PLACEHOLDER_FEE_NAMES.has(p.name.trim().toLowerCase()),
+  )
+}
+
+/**
+ * The three places discs usually change hands. eBay and Facebook come in
+ * unset, because their cut depends on the category and how it shipped and
+ * guessing it would quietly bend every profit figure. Local cash is zero
+ * because that one is not a guess.
+ */
 export const DEFAULT_PLATFORMS: Array<Pick<Platform, 'name' | 'fee_bps' | 'fee_fixed_cents' | 'sort_order'>> = [
-  { name: 'eBay', fee_bps: 0, fee_fixed_cents: 0, sort_order: 0 },
-  { name: 'Facebook Marketplace', fee_bps: 0, fee_fixed_cents: 0, sort_order: 1 },
+  { name: 'eBay', fee_bps: null, fee_fixed_cents: 0, sort_order: 0 },
+  { name: 'Facebook Marketplace', fee_bps: null, fee_fixed_cents: 0, sort_order: 1 },
   { name: 'Local cash', fee_bps: 0, fee_fixed_cents: 0, sort_order: 2 },
 ]
 
-/** "13.25%" from basis points, "13.25" for an input. */
-export const bpsToPercent = (bps: number) => (bps / 100).toFixed(2).replace(/\.?0+$/, '')
-export function percentToBps(s: string): number | null {
+/** "13.25%" from basis points, "13.25" for an input. Blank when not set. */
+export const bpsToPercent = (bps: number | null) => (bps == null ? '' : (bps / 100).toFixed(2).replace(/\.?0+$/, ''))
+
+/**
+ * Read the fee percent box. Blank means nobody has set a fee, so it stays
+ * unset rather than becoming a silent zero; "0" is someone saying the
+ * platform takes nothing. Null is a number that makes no sense as a fee.
+ */
+export function parseFeePercent(s: string): { bps: number | null } | null {
   const t = s.trim().replace('%', '')
-  if (t === '') return 0
+  if (t === '') return { bps: null }
   const n = Number(t)
   if (!Number.isFinite(n) || n < 0 || n > 100) return null
-  return Math.round(n * 100)
+  return { bps: Math.round(n * 100) }
 }
 
 /**

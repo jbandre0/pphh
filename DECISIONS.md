@@ -884,3 +884,70 @@ nothing on the disc at all, zero is a real purchase of nothing rather than
 unknown, several discs each get their own amount, an unknown mold with
 flight numbers is remembered, a mold the catalog has is not copied, and a
 mold with no numbers is not remembered.
+
+## A fee of nothing is not the same as no fee (2026-12-13)
+
+**D107. `fee_bps` can be null, and null means nobody has set it.** A zero
+meant two different things. Local cash really does take nothing. eBay shipped
+at zero because no one had typed a rate yet, and that zero went quietly into
+every eBay profit figure as though the sale were free. One number cannot
+carry both answers, so there is now a third state: null for not set, zero for
+takes no cut, anything else for a real rate. `fee_fixed_cents` stays not null
+and is only read when `fee_bps` is set. Migration `0007_platform_fee_unset.sql`
+drops the not null and the default; the check constraint is unchanged, since
+in Postgres a check passes on null.
+
+**D108. The defaults say what is known and nothing else.** eBay and Facebook
+Marketplace now seed with no fee set, because their cut depends on the
+category and how the disc shipped, and a guess would bend every profit
+figure in a way nobody would see. Local cash seeds at zero, which is not a
+guess. The fee percent box is blank by default with the placeholder "Not
+set", and its hint says to leave it blank if you do not know it yet and type
+0 if the platform takes nothing.
+
+**D109. The sale form says which of the three it is.** Picking a platform
+with no fee set leaves the Fees box empty and says so: "No fee set for eBay,
+so this is not filled in. Type what it cost, or set it in Settings." A
+platform set to zero says "Local cash takes no cut", which is an answer, not
+a nag: the old copy told you to go and set a fee for local cash, which was
+wrong. A platform with a rate suggests the figure as before. Nothing is
+blocked either way, since the fee actually paid is typed on the sale and
+saved there.
+
+**D110. The old zeros are cleared on the way through.** A migration cannot
+help a device holding its platforms in IndexedDB, and any install that had
+opened Business already had three rows sitting at zero, which would now read
+as "takes no cut": the fix would have missed exactly the people who needed
+it. `ensurePlatforms` now also clears a placeholder, but only on a row that
+is still version 1, so a fee someone has actually set is never touched. Only
+eBay and Facebook are candidates by name. Local cash keeps its zero.
+
+**Checked** at 375x812 against a database whose platforms were seeded the old
+way, at zero. After the change they read "Fee not set" (faint) for eBay and
+Facebook and "No fee" for Local cash. On the sale form each of the three
+hints read correctly and distinctly, and the Fees box stayed empty for the
+unset ones. Setting eBay to 13.25% plus $0.30 made the row read "13.25% +
+$0.30" and a $40 sale prefill $5.60, which is the arithmetic. Blanking it put
+it back to "Fee not set"; typing 0 gave "No fee", and that deliberate zero
+survived a reload, so the repair does not undo a real answer. Postgres was
+checked directly: with the migration applied the column takes null, keeps 0
+and 1325, and still rejects 20000. axe found no violations. 279 tests,
+typecheck and build pass.
+
+### Known issue
+
+An install that opened Business before this change and then edited a
+platform's fee to 0 by hand will keep reading "No fee" rather than "Fee not
+set". That is the right answer for a deliberate zero and the wrong one only
+if the edit was something else entirely. Nobody has used the app yet, so this
+is theory, not a bug anyone will meet.
+
+### New tests
+
+`src/domain/money/business.test.ts`: `suggestedFee` returns null when the fee
+is unset and 0 for a platform that takes nothing, `feeIsSet` counts zero as
+set and null as not, `feeLabel` gives the three readings, `bpsToPercent`
+gives a blank for null, `parseFeePercent` reads blank as unset and a typed 0
+as no fee, and `stalePlaceholderFees` picks only untouched eBay and Facebook
+rows, leaving an edited one, a real rate, a fixed-only fee and other
+platforms alone.

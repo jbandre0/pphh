@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { bpsToPercent, percentToBps, rundownLines, statusFixes, suggestedFee, transactionCsvRows, TX_CSV_HEADERS } from './business'
+import { bpsToPercent, feeIsSet, feeLabel, parseFeePercent, stalePlaceholderFees, rundownLines, statusFixes, suggestedFee, transactionCsvRows, TX_CSV_HEADERS } from './business'
 import { FIXTURE_DISCS, FIXTURE_SPECS } from './fixture15'
 import { businessKpis } from './kpis'
 import { buildLedger } from './ledger'
@@ -11,17 +11,62 @@ describe('fees', () => {
     expect(suggestedFee({ fee_bps: 1325, fee_fixed_cents: 40 }, 3200, 500)).toBe(530)
     expect(suggestedFee({ fee_bps: 1000, fee_fixed_cents: 0 }, 5, 0)).toBe(1) // 0.5 rounds up
     expect(suggestedFee({ fee_bps: 1000, fee_fixed_cents: 30 }, 0, 0)).toBe(0)
-    expect(suggestedFee(null, 5000)).toBe(0)
+    expect(suggestedFee(null, 5000)).toBeNull()
+  })
+
+  it('suggests nothing at all when nobody has set the fee', () => {
+    // Not zero: a zero here would be saved as "eBay took nothing".
+    expect(suggestedFee({ fee_bps: null, fee_fixed_cents: 0 }, 5000, 0)).toBeNull()
+    expect(suggestedFee({ fee_bps: null, fee_fixed_cents: 400 }, 5000, 0)).toBeNull()
+  })
+
+  it('suggests zero for a platform that really takes nothing', () => {
+    expect(suggestedFee({ fee_bps: 0, fee_fixed_cents: 0 }, 5000, 0)).toBe(0)
+  })
+
+  it('knows a fee that is set from one that is missing', () => {
+    expect(feeIsSet({ fee_bps: 0 })).toBe(true)
+    expect(feeIsSet({ fee_bps: 1325 })).toBe(true)
+    expect(feeIsSet({ fee_bps: null })).toBe(false)
+    expect(feeIsSet(null)).toBe(false)
+  })
+
+  it('says which of the two a platform is', () => {
+    expect(feeLabel({ fee_bps: null, fee_fixed_cents: 0 })).toBe('Fee not set')
+    expect(feeLabel({ fee_bps: 0, fee_fixed_cents: 0 })).toBe('No fee')
+    expect(feeLabel({ fee_bps: 1325, fee_fixed_cents: 0 })).toBe('13.25%')
+    expect(feeLabel({ fee_bps: 1325, fee_fixed_cents: 40 })).toBe('13.25% + $0.40')
+    expect(feeLabel({ fee_bps: 0, fee_fixed_cents: 40 })).toBe('0% + $0.40')
+  })
+
+  it('clears a placeholder zero left by the older seed', () => {
+    const p = (name: string, fee_bps: number | null, version: number, fee_fixed_cents = 0) => ({ name, fee_bps, fee_fixed_cents, version })
+    const rows = [
+      p('eBay', 0, 1),
+      p('Facebook Marketplace', 0, 1),
+      p('Local cash', 0, 1),
+      p('eBay', 0, 3), // he set it to 0 on purpose
+      p('eBay', 1325, 1),
+      p('eBay', 0, 1, 30), // a flat fee and no percent is a real answer
+      p('Disc swap', 0, 1),
+    ]
+    expect(stalePlaceholderFees(rows)).toEqual([p('eBay', 0, 1), p('Facebook Marketplace', 0, 1)])
   })
 
   it('converts percents', () => {
     expect(bpsToPercent(1325)).toBe('13.25')
     expect(bpsToPercent(1000)).toBe('10')
     expect(bpsToPercent(0)).toBe('0')
-    expect(percentToBps('13.25%')).toBe(1325)
-    expect(percentToBps('')).toBe(0)
-    expect(percentToBps('120')).toBeNull()
-    expect(percentToBps('abc')).toBeNull()
+    expect(bpsToPercent(null)).toBe('')
+  })
+
+  it('reads a blank fee box as unset and a typed zero as no fee', () => {
+    expect(parseFeePercent('13.25%')).toEqual({ bps: 1325 })
+    expect(parseFeePercent('')).toEqual({ bps: null })
+    expect(parseFeePercent('   ')).toEqual({ bps: null })
+    expect(parseFeePercent('0')).toEqual({ bps: 0 })
+    expect(parseFeePercent('120')).toBeNull()
+    expect(parseFeePercent('abc')).toBeNull()
   })
 })
 

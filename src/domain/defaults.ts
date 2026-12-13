@@ -6,7 +6,7 @@ type DefaultsFor<T extends TableName> = Omit<Draft<T>, 'id'>
 
 const DEFAULTS: { [T in TableName]: DefaultsFor<T> } = {
   locations: { name: '', kind: 'other', sort_order: 0, notes: null },
-  platforms: { name: '', fee_bps: 0, fee_fixed_cents: 0, is_active: true, sort_order: 0, notes: null },
+  platforms: { name: '', fee_bps: null, fee_fixed_cents: 0, is_active: true, sort_order: 0, notes: null },
   mold_catalog: { manufacturer: '', mold: '', type: 'other', speed: null, glide: null, turn: null, fade: null },
   discs: {
     manufacturer: null, mold: null, plastic: null, weight_g: null, color: null, color_hex: null,

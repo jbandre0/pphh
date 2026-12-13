@@ -40,7 +40,9 @@ export interface Location extends BaseRow {
 
 export interface Platform extends BaseRow {
   name: string
-  fee_bps: number // 1325 = 13.25%
+  /** 1325 = 13.25%. Null means nobody has set a fee yet; 0 means no cut. */
+  fee_bps: number | null
+  /** Only read when fee_bps is set. */
   fee_fixed_cents: Cents
   is_active: boolean
   sort_order: number
