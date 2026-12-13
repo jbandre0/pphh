@@ -219,3 +219,75 @@ export function bagOrder(discs: Disc[]): Disc[] {
     )
   })
 }
+
+/** Chart limits and the visual band edges, half a step between bands. */
+export const CHART_X: [number, number] = [-5, 6]
+export const CHART_Y: [number, number] = [0, 15]
+export const SPEED_ROW: Record<SpeedBand, [number, number]> = {
+  putter: [CHART_Y[0], 3.25],
+  midrange: [3.25, 6.25],
+  fairway: [6.25, 9.25],
+  distance: [9.25, CHART_Y[1]],
+}
+export const STABILITY_COL: Record<StabilityBand, [number, number]> = {
+  under: [CHART_X[0], -0.75],
+  neutral: [-0.75, 2.25],
+  over: [2.25, CHART_X[1]],
+}
+
+/**
+ * Pull a value inside the band the gap math puts it in, so a disc typed as a
+ * putter stays in the putter row whatever its speed says.
+ */
+export function inBand(v: number, [lo, hi]: [number, number]): number {
+  return Math.max(lo + 0.25, Math.min(hi - 0.25, v))
+}
+
+/**
+ * The same, onto whole numbers. Circles big enough to carry a count are
+ * about as wide as one step of the chart, so anything landing on a half
+ * step lands on top of its neighbour and the two counts become one
+ * unreadable smudge. Whole numbers are always a full step apart, and half a
+ * point of stability is below the resolution of an overview anyway.
+ */
+export function snapToBand(v: number, [lo, hi]: [number, number]): number {
+  return Math.max(Math.ceil(lo + 0.25), Math.min(Math.floor(hi - 0.25), Math.round(v)))
+}
+
+export interface FlightCluster {
+  /** Where it draws, already pulled inside its band. */
+  plotSpeed: number
+  plotStability: number
+  speedBand: SpeedBand
+  stabilityBand: StabilityBand
+  points: ChartPoint[]
+}
+
+/**
+ * Group points that land on the same spot on the chart. A collection of 450
+ * is mostly the same few molds over and over, so one dot per disc buries the
+ * shape of it under its own confetti. One circle per spot, with the count
+ * inside, says the same thing and can be read.
+ *
+ * Grouped by where each point is drawn, snapped to whole numbers inside its
+ * own band, not by its raw numbers: a disc typed as a putter belongs in the
+ * putter row whatever its speed says, and two that end up in the same place
+ * have to be one circle. Drawn as two they would sit on top of each other
+ * and the one underneath would simply not be there.
+ *
+ * Ordered biggest first, so the heavy spots draw underneath the light ones.
+ */
+export function clusterPoints(points: ChartPoint[]): FlightCluster[] {
+  const groups = new Map<string, FlightCluster>()
+  for (const p of points) {
+    const plotSpeed = snapToBand(p.speed, SPEED_ROW[p.speedBand])
+    const plotStability = snapToBand(p.stability, STABILITY_COL[p.stabilityBand])
+    const key = `${plotSpeed}|${plotStability}|${p.speedBand}|${p.stabilityBand}`
+    const hit = groups.get(key)
+    if (hit) hit.points.push(p)
+    else groups.set(key, { plotSpeed, plotStability, speedBand: p.speedBand, stabilityBand: p.stabilityBand, points: [p] })
+  }
+  return [...groups.values()].sort(
+    (a, b) => b.points.length - a.points.length || a.plotSpeed - b.plotSpeed || a.plotStability - b.plotStability,
+  )
+}

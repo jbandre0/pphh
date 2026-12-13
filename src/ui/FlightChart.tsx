@@ -1,16 +1,22 @@
 // Speed (up) by stability (across) map. Each disc is a dot in its own color.
-// In bag mode, empty spots are shaded so holes jump out.
+// In bag mode, empty spots are shaded so holes jump out. Past a few dozen
+// discs the collection chart switches to one circle per spot, sized by how
+// many are on it: 450 separate dots is confetti, not a shape.
 import { useMemo } from 'react'
 import {
+  CHART_X,
+  CHART_Y,
   cellKey,
+  clusterPoints,
   coverage,
+  inBand,
   SPEED_BAND_LABEL,
   SPEED_BANDS,
+  SPEED_ROW,
   STABILITY_BANDS,
+  STABILITY_COL,
   toPoints,
   type ChartPoint,
-  type SpeedBand,
-  type StabilityBand,
 } from '../domain/bags/analysis'
 import { discTitle, fmtFlightNum } from '../domain/discs'
 import type { Disc } from '../domain/types'
@@ -18,31 +24,31 @@ import type { Disc } from '../domain/types'
 const W = 360
 const H = 440
 const PAD = { left: 64, right: 12, top: 14, bottom: 46 }
-const X_MIN = -5
-const X_MAX = 6
-const Y_MIN = 0
-const Y_MAX = 15
+const [X_MIN, X_MAX] = CHART_X
+const [Y_MIN, Y_MAX] = CHART_Y
+// The bands and their visual edges live with the gap math, so the chart and
+// the clustering agree on where a disc goes.
+const ROW = SPEED_ROW
+const COL = STABILITY_COL
 
-// Visual band edges (half steps between bands)
-const ROW: Record<SpeedBand, [number, number]> = {
-  putter: [Y_MIN, 3.25],
-  midrange: [3.25, 6.25],
-  fairway: [6.25, 9.25],
-  distance: [9.25, Y_MAX],
-}
-const COL: Record<StabilityBand, [number, number]> = {
-  under: [X_MIN, -0.75],
-  neutral: [-0.75, 2.25],
-  over: [2.25, X_MAX],
-}
+/** Above this many, one dot per disc stops being something you can read. */
+const DENSE_AT = 80
 
 const x = (s: number) => PAD.left + ((Math.max(X_MIN, Math.min(X_MAX, s)) - X_MIN) / (X_MAX - X_MIN)) * (W - PAD.left - PAD.right)
 const y = (v: number) => PAD.top + (1 - (Math.max(Y_MIN, Math.min(Y_MAX, v)) - Y_MIN) / (Y_MAX - Y_MIN)) * (H - PAD.top - PAD.bottom)
 
+/**
+ * Heavier spots draw bigger, but only up to a point. Neighbouring whole
+ * numbers sit about 26px apart on this chart, so a circle past 12 would
+ * swallow the one next door and trade one unreadable picture for another.
+ * The count is written inside, which is where the real precision lives.
+ */
+const clusterRadius = (n: number) => Math.min(12, 6.5 + 2.2 * Math.sqrt(n - 1))
+
 /** Spread dots that land on the same spot into a small ring. */
 function layout(points: ChartPoint[]): Array<ChartPoint & { cx: number; cy: number }> {
   const groups = new Map<string, ChartPoint[]>()
-  const clamp = (v: number, [lo, hi]: [number, number]) => Math.max(lo + 0.25, Math.min(hi - 0.25, v))
+  const clamp = inBand
   for (const p of points) {
     // Keep each dot inside the band the gap math puts it in (a speed 4
     // putter stays in the putter row).
@@ -77,9 +83,11 @@ export function FlightChart({
 }) {
   const { points, unplotted } = useMemo(() => toPoints(discs), [discs])
   const cov = useMemo(() => coverage(points), [points])
-  const dots = useMemo(() => layout(points), [points])
-  const labels = showLabels ?? (mode === 'bag' && points.length <= 24)
-  const r = mode === 'bag' ? 9 : points.length > 150 ? 5 : 7
+  const dense = mode === 'collection' && points.length > DENSE_AT
+  const dots = useMemo(() => (dense ? [] : layout(points)), [points, dense])
+  const clusters = useMemo(() => (dense ? clusterPoints(points) : []), [points, dense])
+  const labels = !dense && (showLabels ?? (mode === 'bag' && points.length <= 24))
+  const r = mode === 'bag' ? 9 : 7
   // Greedy label placement: skip a label that would overlap one already
   // placed or run off the chart. Tapping a dot still shows its name.
   const labeled = useMemo(() => {
@@ -102,7 +110,15 @@ export function FlightChart({
 
   return (
     <figure className="flight-chart">
-      <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`Flight chart with ${points.length} discs. ${unplotted.length} without flight numbers.`}>
+      <svg
+        viewBox={`0 0 ${W} ${H}`}
+        role="img"
+        aria-label={
+          dense
+            ? `Flight chart of ${points.length} discs grouped into ${clusters.length} spots. ${unplotted.length} without flight numbers.`
+            : `Flight chart with ${points.length} discs. ${unplotted.length} without flight numbers.`
+        }
+      >
         {/* Cells */}
         {SPEED_BANDS.map((sb) =>
           STABILITY_BANDS.map((tb) => {
@@ -164,6 +180,43 @@ export function FlightChart({
           stability = turn + fade · speed goes up
         </text>
 
+        {/* One circle per spot, biggest first so the heavy ones sit underneath */}
+        {clusters.map((c) => {
+          const n = c.points.length
+          const cr = clusterRadius(n)
+          const cx = x(c.plotStability)
+          const cy = y(c.plotSpeed)
+          const one = c.points[0]!
+          const only = n === 1 ? c.points[0]!.disc : null
+          return (
+            <g
+              key={`${c.plotSpeed}|${c.plotStability}|${c.speedBand}|${c.stabilityBand}`}
+              className={only && onSelect ? 'fc-dot' : undefined}
+              onClick={only && onSelect ? () => onSelect(only) : undefined}
+              role={only && onSelect ? 'button' : undefined}
+              tabIndex={only && onSelect ? 0 : undefined}
+              aria-label={
+                only
+                  ? `${discTitle(only)}, speed ${fmtFlightNum(one.speed)}, stability ${fmtFlightNum(one.stability)}`
+                  : `${n} discs around speed ${fmtFlightNum(c.plotSpeed)}, stability ${fmtFlightNum(c.plotStability)}`
+              }
+              onKeyDown={(e) => {
+                if (only && onSelect && (e.key === 'Enter' || e.key === ' ')) {
+                  e.preventDefault()
+                  onSelect(only)
+                }
+              }}
+            >
+              <circle cx={cx} cy={cy} r={cr} className="fc-cluster" />
+              {n > 1 && (
+                <text x={cx} y={cy + 3.5} textAnchor="middle" className="fc-count">
+                  {n}
+                </text>
+              )}
+            </g>
+          )
+        })}
+
         {/* Dots */}
         {dots.map((p) => {
           const sel = p.disc.id === selectedId
@@ -199,9 +252,17 @@ export function FlightChart({
           )
         })}
       </svg>
+      {dense && (
+        <figcaption className="hint">
+          Too many to show one by one, so each circle is how many discs land near that speed and stability. Filter down and they come back as themselves.
+        </figcaption>
+      )}
       {unplotted.length > 0 && (
         <figcaption className="hint">
-          Not on the chart (missing flight numbers): {unplotted.map((d) => discTitle(d)).join(', ')}
+          {/* Naming 300 discs here would be a wall of text, not a caption. */}
+          {unplotted.length <= 8
+            ? `Not on the chart (missing flight numbers): ${unplotted.map((d) => discTitle(d)).join(', ')}`
+            : `${unplotted.length} discs are not on the chart because they have no flight numbers.`}
         </figcaption>
       )}
     </figure>

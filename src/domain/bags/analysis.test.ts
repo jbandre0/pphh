@@ -1,7 +1,19 @@
 import { describe, expect, it } from 'vitest'
 import { draft } from '../defaults'
 import type { Disc } from '../types'
-import { bagOrder, coverage, findGaps, findOverlaps, stabilityBand, stabilityOf, toPoints } from './analysis'
+import {
+  bagOrder,
+  clusterPoints,
+  coverage,
+  findGaps,
+  findOverlaps,
+  stabilityBand,
+  stabilityOf,
+  toPoints,
+  type ChartPoint,
+  type SpeedBand,
+  type StabilityBand,
+} from './analysis'
 
 let n = 0
 function disc(mold: string, type: Disc['type'], f: [number | null, number | null, number | null, number | null], extra: Partial<Disc> = {}): Disc {
@@ -118,5 +130,83 @@ describe('bagOrder', () => {
     expect(bagOrder([destroyer, unknown, buzzz, aviar, teebird3]).map((d) => d.mold)).toEqual([
       'Aviar', 'Buzzz', 'Teebird3', 'Destroyer', 'Mystery',
     ])
+  })
+})
+
+describe('clusterPoints', () => {
+  const pt = (speed: number, stability: number, speedBand: SpeedBand = 'midrange', stabilityBand: StabilityBand = 'neutral'): ChartPoint =>
+    ({ disc: {} as never, speed, stability, glide: null, speedBand, stabilityBand, personal: false })
+
+  it('puts discs on the same spot in one circle', () => {
+    const cl = clusterPoints([pt(5, 0), pt(5, 0), pt(5, 0)])
+    expect(cl).toHaveLength(1)
+    expect(cl[0]!.points).toHaveLength(3)
+    expect(cl[0]!.plotSpeed).toBe(5)
+    expect(cl[0]!.plotStability).toBe(0)
+  })
+
+  it('keeps whole numbers apart', () => {
+    expect(clusterPoints([pt(5, 0), pt(5, 1)])).toHaveLength(2)
+    expect(clusterPoints([pt(5, 0), pt(6, 0)])).toHaveLength(2)
+  })
+
+  it('snaps a half step onto the nearest whole one', () => {
+    // Two circles 0.5 apart would overlap far enough to smudge both counts.
+    const cl = clusterPoints([pt(5, 2), pt(5, 1.5)])
+    expect(cl).toHaveLength(1)
+    expect(cl[0]!.points).toHaveLength(2)
+    expect(cl[0]!.plotStability).toBe(2)
+  })
+
+  it('never puts two circles less than a whole step apart', () => {
+    const every: ChartPoint[] = []
+    for (const sb of ['putter', 'midrange', 'fairway', 'distance'] as SpeedBand[])
+      for (const tb of ['under', 'neutral', 'over'] as StabilityBand[])
+        for (let sp = -2; sp <= 17; sp += 0.5) for (let st = -7; st <= 8; st += 0.5) every.push(pt(sp, st, sb, tb))
+    const cl = clusterPoints(every)
+    for (const c of cl) {
+      expect(Number.isInteger(c.plotSpeed)).toBe(true)
+      expect(Number.isInteger(c.plotStability)).toBe(true)
+    }
+    for (let i = 0; i < cl.length; i++)
+      for (let j = i + 1; j < cl.length; j++)
+        expect(Math.abs(cl[i]!.plotSpeed - cl[j]!.plotSpeed) + Math.abs(cl[i]!.plotStability - cl[j]!.plotStability)).toBeGreaterThanOrEqual(1)
+  })
+
+  it('merges points the chart would draw on top of each other', () => {
+    // Both are typed putters, so both get pulled to the top of the putter
+    // row. Two circles there would be one circle with another hidden under it.
+    const cl = clusterPoints([pt(9, 0, 'putter'), pt(11, 0, 'putter')])
+    expect(cl).toHaveLength(1)
+    expect(cl[0]!.points).toHaveLength(2)
+    expect(cl[0]!.plotSpeed).toBe(3)
+  })
+
+  it('pulls a point into its own band rather than its raw numbers', () => {
+    const [c] = clusterPoints([pt(14, 0, 'midrange')])
+    expect(c!.plotSpeed).toBe(6) // midrange row tops out at 6.25
+    const [u] = clusterPoints([pt(5, -9, 'midrange', 'under')])
+    expect(u!.plotStability).toBe(-4) // the understable column starts at -5
+  })
+
+  it('keeps the same numbers apart when the bands differ', () => {
+    // A speed 4 putter and a speed 4 midrange belong in different rows.
+    const cl = clusterPoints([pt(4, 0, 'putter'), pt(4, 0, 'midrange')])
+    expect(cl).toHaveLength(2)
+  })
+
+  it('counts every disc exactly once', () => {
+    const pts = [pt(5, 0), pt(5, 0), pt(9, 3), pt(2, -1), pt(9, 3), pt(9, 3)]
+    const cl = clusterPoints(pts)
+    expect(cl.reduce((n, c) => n + c.points.length, 0)).toBe(pts.length)
+  })
+
+  it('puts the heaviest spot first so it draws underneath', () => {
+    const cl = clusterPoints([pt(2, -1), pt(9, 3), pt(9, 3), pt(5, 0), pt(5, 0), pt(5, 0)])
+    expect(cl.map((c) => c.points.length)).toEqual([3, 2, 1])
+  })
+
+  it('has nothing to group in an empty collection', () => {
+    expect(clusterPoints([])).toEqual([])
   })
 })

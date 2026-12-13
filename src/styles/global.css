@@ -2327,3 +2327,27 @@ textarea {
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 }
+
+/* A spot on the collection chart with more than one disc on it. No disc
+   color here: a circle standing for twelve discs has no one color, and the
+   count is what you are reading it for. */
+.fc-cluster {
+  fill: var(--accent);
+  fill-opacity: 0.6;
+  /* The edge is the page's own dark or light, not the accent: circles that
+     touch have to come apart, and an accent edge on an accent fill does not
+     do that. */
+  stroke: rgba(0, 0, 0, 0.55);
+  stroke-width: 1.5;
+}
+
+:root[data-theme='dark'] .fc-cluster {
+  stroke: rgba(255, 255, 255, 0.5);
+}
+
+.fc-count {
+  fill: var(--accent-text);
+  font-size: 10px;
+  font-weight: 700;
+  pointer-events: none;
+}

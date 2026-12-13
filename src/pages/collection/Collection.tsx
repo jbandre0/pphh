@@ -402,7 +402,7 @@ export function Collection() {
               ) : (
                 <div className="card">
                   <FlightChart discs={rows} mode="collection" onSelect={(d) => navigate(`/collection/${d.id}`)} />
-                  <p className="hint">Every dot is a disc in the current filter. Tap one to open it. Filter by type or brand to zoom in.</p>
+                  <p className="hint">The chart follows the current filter. Filter by type or brand to zoom in, and tap a disc to open it.</p>
                 </div>
               )}
             </SelectionContext.Provider>

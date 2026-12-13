@@ -951,3 +951,67 @@ gives a blank for null, `parseFeePercent` reads blank as unset and a typed 0
 as no fee, and `stalePlaceholderFees` picks only untouched eBay and Facebook
 rows, leaving an edited one, a real rate, a fixed-only fee and other
 platforms alone.
+
+## The flight chart at 450 discs (2026-12-13)
+
+**D111. Past 80 discs the collection chart draws spots, not discs.** One dot
+per disc is the right picture for a bag of 20. For a collection of 450 it is
+confetti: 462 dots of radius 5 on a chart 309 by 378, piled into rings
+wherever a mold repeats, which is most places. You could not see the shape of
+the collection, which is the only thing that chart is for. Above 80 plotted
+discs it now draws one circle per spot with the count inside
+(`clusterPoints` in `src/domain/bags/analysis.ts`,
+`src/ui/FlightChart.tsx`). 462 discs came out as 62 circles, and every disc
+is in one. Bags are untouched: they are never dense, and a bag of 14 still
+shows coloured dots, names and gap shading.
+
+Filtering is the way in. Narrow by type or brand or search and the count
+drops below the threshold, and the discs come back as themselves, colours and
+all, tappable. The caption says so.
+
+**D112. Circles snap to whole numbers inside their band.** A circle big
+enough to hold a count is about as wide as one step of the chart, so two
+spots half a step apart overlapped far enough that the numbers ran together
+and read as one wrong number. Stability of 2 and 2.5 is below the resolution
+of an overview anyway, so a spot snaps to the nearest whole number that is
+still inside its own band. That guarantees a clear step between any two
+circles: measured in the browser, the closest pair had 1.3px between their
+edges and nothing overlapped at all. A test walks every half step of every
+band and checks the same thing.
+
+**D113. Grouping happens after the band pull, not before.** A disc typed as a
+putter sits in the putter row whatever its speed says. Grouping on the raw
+numbers first meant a speed 9 putter and a speed 11 putter stayed separate
+and then drew in exactly the same place, one hidden under the other: 18
+overlapping pairs, some of them perfectly concentric. Grouping on where the
+circle actually lands fixed it.
+
+**D114. The unplotted caption stops at eight names.** It listed every disc
+with no flight numbers by name. During the hand entry that is about to
+happen that is a wall of 300 names under a chart. Past eight it says how
+many instead.
+
+**Checked** at 375x812 with 462 discs in the hut. 62 circles, counts adding
+to exactly 462, biggest spot 28, no overlapping pairs, largest circle radius
+12. Filtering to putters gave 12 circles; searching one mold dropped to a
+single coloured dot. Light and dark both read. A bag of 14 was unchanged:
+dots, names, gap shading, "Tap a dot to see the disc". axe found no
+violations. 289 tests, typecheck and build pass.
+
+### Known issue
+
+One full run failed while the dev server and a browser were loading the
+machine: the PGlite RLS file and one prefetch test. Four runs since, three of
+them full, have all passed, and nothing in this change touches either. It
+looks like a timeout under load rather than a real fault, but it is written
+down in case it comes back.
+
+### New tests
+
+`src/domain/bags/analysis.test.ts`: discs on one spot become one circle,
+whole numbers stay apart, a half step snaps onto its neighbour, points the
+chart would stack are merged, a point is pulled into its own band rather
+than its raw numbers, every disc is counted exactly once, the heaviest spot
+sorts first so it draws underneath, an empty collection has nothing to
+group, and across every half step of every band no two circles ever land
+less than a whole step apart.
