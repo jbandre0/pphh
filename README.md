@@ -64,9 +64,9 @@ bucket) and it never changes anything else in the project.
    "secret") key anywhere in this repo.
 2. **Run the migrations.** In the SQL Editor, paste and run each file in
    `supabase/migrations/` in order: `0001` through `0007` (0006 gives the signed-in role access to the tables;
-   without it every request says "permission denied"). If the project is
-   already set up, run only the files it has not seen: each one is safe to
-   run again.
+   without it every request says "permission denied"). On a project that is
+   already set up, run only the files it has not seen yet: most of these
+   create things and will fail the second time.
 3. **Create the users.** Authentication > Users > Add user > Create new user.
    Use email and password, and tick "Auto Confirm User". Create the two
    household members plus one throwaway "outsider" account for testing.
