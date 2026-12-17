@@ -555,6 +555,26 @@ plastics to the chosen brand. Rules:
 The Prodiscus list has both "Platinium" and "Platinum FLX". Kept as given
 until the owner says otherwise.
 
+## App tour (2026-12-17)
+
+**D84. A built-in tour, shown from the welcome screen.** The welcome note stays
+first (it is personal), followed by a large "Show me around" button that opens
+an eight slide tour: adding discs, a disc's story, finding things, bags and
+the flight chart, locations and the audit, the business side, the wishlist,
+and backup and offline. Each slide has a small picture, a few plain lines, and
+an "Open it" link to the real screen. It can be replayed any time from More or
+Settings. Choices:
+
+- Skipping the tour returns to the welcome screen rather than ending it, so
+  nobody lands in the app by accident without having seen the note.
+- The pictures are small inline drawings in theme colors, not screenshots and
+  not live screens. They work offline, follow light and dark, and cannot show
+  anyone's real data.
+- Swipe, Back and Next, arrow keys and Escape all work. Nothing in the tour
+  names a person, so it is safe in the public repo.
+- The tour text is its own list (`src/pages/Tour.tsx`) and is copied from the
+  user guide by hand, so change both when a feature changes.
+
 ## Known issues (offline)
 
 - Data and small photos are loaded ahead of time (D84, D85). Full-size

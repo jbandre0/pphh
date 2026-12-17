@@ -4,6 +4,7 @@ import { getThemeChoice, setThemeChoice, type ThemeChoice } from '../app/theme'
 import { APP } from '../config'
 import { useCanWrite, useData, useReady } from '../data/DataProvider'
 import { useInvalidateAll, useMembers, useRows, useSettings, useUpdateSettings } from '../data/hooks'
+import { Tour } from './Tour'
 import { setWelcomeSeen } from './Welcome'
 import { generateSeed, SEED_TAG } from '../domain/seed/generate'
 import { loadMoneyFixture, removeMoneyFixture } from '../data/money'
@@ -177,6 +178,7 @@ function WelcomeSettings() {
   const update = useUpdateSettings()
   const canWrite = useCanWrite()
   const [note, setNote] = useState<string | null>(null)
+  const [touring, setTouring] = useState(false)
   const isOwner = session.role === 'owner'
   return (
     <section className="card settings-section">
@@ -204,6 +206,21 @@ function WelcomeSettings() {
             Save note
           </button>
         </div>
+      )}
+      <div className="settings-row">
+        <span className="muted">Take the app tour again</span>
+        <button type="button" className="btn" onClick={() => setTouring(true)}>
+          Start tour
+        </button>
+      </div>
+      {touring && (
+        <Tour
+          onClose={() => setTouring(false)}
+          onGo={(hash) => {
+            setTouring(false)
+            window.location.hash = hash
+          }}
+        />
       )}
       <div className="settings-row">
         <span className="muted">Show the welcome screen again next time</span>

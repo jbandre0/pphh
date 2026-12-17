@@ -1,10 +1,13 @@
 // Screens that arrive in later phases. Each gets an empty state with some
 // personality instead of a blank page.
+import { useState } from 'react'
 import { Link } from 'react-router'
+import { Tour } from './Tour'
 import { EmptyState } from '../ui/EmptyState'
 import { Icon } from '../ui/Icon'
 
 export function More() {
+  const [touring, setTouring] = useState(false)
   return (
     <div>
       <header className="page-header">
@@ -19,11 +22,24 @@ export function More() {
           <Icon name="heart" />
           Wishlist
         </Link>
+        <button type="button" onClick={() => setTouring(true)}>
+          <Icon name="stack" />
+          App tour
+        </button>
         <Link to="/settings">
           <Icon name="gear" />
           Settings
         </Link>
       </div>
+      {touring && (
+        <Tour
+          onClose={() => setTouring(false)}
+          onGo={(hash) => {
+            setTouring(false)
+            window.location.hash = hash
+          }}
+        />
+      )}
     </div>
   )
 }

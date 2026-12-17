@@ -1,10 +1,12 @@
 // First-run screen: the personal note (stored in household settings, written
 // by the giver in Settings or bootstrap.sql), then a short guided start.
+import { useState } from 'react'
 import { useReady } from '../data/DataProvider'
 import { useSettings } from '../data/hooks'
 import { APP } from '../config'
 import { BrandBadge } from '../ui/Brand'
 import { Icon, type IconName } from '../ui/Icon'
+import { Tour } from './Tour'
 
 const key = (userId: string) => `pphh.welcome.${userId}`
 
@@ -31,6 +33,7 @@ export function Welcome({ onDone }: { onDone: () => void }) {
   const { session } = useReady()
   const settings = useSettings()
   const note = settings.data?.welcome_note?.trim() || DEFAULT_NOTE
+  const [touring, setTouring] = useState(false)
 
   const go = (hash: string) => {
     setWelcomeSeen(session.userId, true)
@@ -57,7 +60,11 @@ export function Welcome({ onDone }: { onDone: () => void }) {
             note.split(/\n+/).map((p, i) => <p key={i}>{p}</p>)
           )}
         </div>
-        <h2>Where to start</h2>
+        <button type="button" className="btn btn-primary btn-block tour-start" onClick={() => setTouring(true)}>
+          <span>Show me around</span>
+          <span className="tour-start-sub">A one minute tour of everything it does</span>
+        </button>
+        <h2>Or jump straight in</h2>
         <div className="card more-list">
           {steps.map(([hash, title, desc, icon]) => (
             <a
@@ -82,6 +89,15 @@ export function Welcome({ onDone }: { onDone: () => void }) {
           Just look around
         </button>
       </div>
+      {touring && (
+        <Tour
+          onClose={() => setTouring(false)}
+          onGo={(hash) => {
+            setTouring(false)
+            go(hash)
+          }}
+        />
+      )}
     </main>
   )
 }

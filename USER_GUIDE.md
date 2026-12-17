@@ -7,6 +7,12 @@ Everything you own, every bag, every flip. Here's how to use it.
 Open the link in **Safari**, tap **Share**, then **Add to Home Screen**. It
 opens like an app from then on. Sign in with your email and password once.
 
+## Take the tour
+
+The first time you open it, tap **Show me around** for a one minute tour of
+everything it does. You can replay it any time from **More**, then **App
+tour**.
+
 ## Get your discs in
 
 - **Quick add** (Collection, then **+**): type a few letters of the mold and
