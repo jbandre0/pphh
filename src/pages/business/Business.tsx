@@ -18,8 +18,9 @@ import { today, usePlatforms } from './parts'
 
 type Preset = 'month' | '30d' | 'ytd' | 'all' | 'custom'
 const PRESET_LABEL: Record<Preset, string> = { month: 'This month', '30d': 'Last 30 days', ytd: 'This year', all: 'All time', custom: 'Custom' }
-const RANGE_KEY = 'pphh.business.range'
-/** Per person, per device: she gets the simple view, he gets the full one. */
+/** Both kept per person, per device, so two people on one phone do not
+ *  overwrite each other's choice of view or stretch of time. */
+const RANGE_KEY = (userId: string) => `pphh.business.range.${userId}`
 const SIMPLE_KEY = (userId: string) => `pphh.business.simple.${userId}`
 
 const pct = (x: number) => `${Math.round(x * 100)}%`
@@ -70,21 +71,25 @@ export function Business() {
       // ignore
     }
   }
-  // Last 30 days is the default: a rolling window always has something in it,
-  // where "this month" reads as a dead dashboard on the 1st and after a quiet
-  // stretch. The profit-by-month chart below still shows the longer trend.
+  // Last 30 days is the default for the full dashboard: a rolling window
+  // always has something in it, where "this month" reads as a dead dashboard
+  // on the 1st and after a quiet stretch. The profit-by-month chart below
+  // still shows the longer trend. The simple view starts on the year
+  // instead, because the question it answers is a year sized one.
   const [preset, setPresetState] = useState<Preset>(() => {
     try {
-      return (localStorage.getItem(RANGE_KEY) as Preset) || '30d'
+      const saved = localStorage.getItem(RANGE_KEY(session.userId)) as Preset | null
+      if (saved) return saved
     } catch {
-      return '30d'
+      // ignore
     }
+    return simple ? 'ytd' : '30d'
   })
   const [custom, setCustom] = useState<DateRange>({ from: `${today().slice(0, 4)}-01-01`, to: today() })
   const setPreset = (p: Preset) => {
     setPresetState(p)
     try {
-      localStorage.setItem(RANGE_KEY, p)
+      localStorage.setItem(RANGE_KEY(session.userId), p)
     } catch {
       // ignore
     }

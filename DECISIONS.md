@@ -1073,8 +1073,14 @@ numbers. Choices:
   lines and a link to the ledger. No ratios, no abbreviations, no charts.
 - The switch defaults by role: the owner gets Everything, everyone else gets
   Simple. Once a person picks, their pick is kept per person per device in
-  `localStorage`, so the two accounts do not fight over one setting. No
+  `localStorage`, so the two accounts do not fight over one setting. The
+  stretch of time is now kept per person too, for the same reason. No
   database change and no migration, which matters this close to the handover.
+- Simple opens on This year, where the full dashboard opens on Last 30 days.
+  A rolling month is the right default for "how is the flipping going"; a
+  year is the right default for "what did this bring in", which is the
+  question Simple exists to answer. Either view can change it, and the
+  change sticks for that person.
 - Money in and money out count cash, not value. A trade is two discs changing
   hands, so the discs are not in either figure and only the postage really
   paid on the trade is. The one thing left out is tax paid inside a trade,

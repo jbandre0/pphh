@@ -86,11 +86,11 @@ export const TOUR_SLIDES: TourSlide[] = [
     title: 'Run the flips like a business',
     body: 'The Business tab tracks what you buy, sell and trade.',
     points: [
+      'Two views at the top: Everything has the tiles and charts, Simple is money in, money out and profit in plain words. Each person picks their own.',
       'Bought: one disc or a whole lot. The cost is split across the discs for you.',
-      'Sold: you see what you keep and your profit before you save. Fees fill in from Settings.',
+      'Sold: what you keep and your profit, before you save. Fees fill in from Settings.',
       'List it, Trade and Refund live on the disc page. Ledger exports a spreadsheet for tax time.',
       'Keepers do not count as business until you sell one.',
-      'Simple, at the top, strips it back to money in, money out and profit, in plain words.',
     ],
     open: { label: 'Open Business', hash: '#/business' },
   },
