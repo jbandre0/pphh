@@ -1059,3 +1059,34 @@ finished icon. Choices:
 - It opens over the tour instead of as a slide of its own, so the tour stays
   eight slides and nobody has to sit through four phone screenshots to finish
   it.
+
+## The Simple view (2026-12-24)
+
+**D117. The Business tab can speak to someone who does not flip discs.** The
+dashboard answers "how is the flipping going": profit, margin, return, stale
+listings, sell-through. The other half of the household asks a different
+question: what money came in, what went out, what is left. A switch at the
+top of the Business tab, Simple and Everything, answers both from the same
+numbers. Choices:
+
+- Simple is three figures with a sentence under each, then at most four plain
+  lines and a link to the ledger. No ratios, no abbreviations, no charts.
+- The switch defaults by role: the owner gets Everything, everyone else gets
+  Simple. Once a person picks, their pick is kept per person per device in
+  `localStorage`, so the two accounts do not fight over one setting. No
+  database change and no migration, which matters this close to the handover.
+- Money in and money out count cash, not value. A trade is two discs changing
+  hands, so the discs are not in either figure and only the postage really
+  paid on the trade is. The one thing left out is tax paid inside a trade,
+  which the ledger folds into the new disc's cost and cannot be pulled back
+  out; that understates money out rather than overstating what is left.
+- Profit is the engine's existing realized profit, not money in minus money
+  out. They are different questions and the sentences say which is which:
+  money still sitting in unsold discs is the gap between them.
+- A refund shows as its own line. Without it a quiet month with one refund in
+  it reads as money in below zero with nothing to explain it.
+- The new math is `plainMoney` and `plainLines` in `src/domain/money/plain.ts`,
+  with 16 tests checked against the 15 transaction fixture whose every figure
+  is worked out by hand. The component does no arithmetic.
+- It does not say what to pay tithing on. It shows money in and profit, says
+  plainly what each one counts, and leaves the decision where it belongs.

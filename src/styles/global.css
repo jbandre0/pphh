@@ -2637,3 +2637,82 @@ textarea {
       0 0 22px rgba(236, 194, 90, 0.9);
   }
 }
+
+/* ------------------------------------------- business: the simple view */
+
+.card.plain-card .plain-range {
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: var(--text-muted);
+  margin: 0 0 14px;
+}
+
+.plain-figures {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+@media (min-width: 640px) {
+  .plain-figures {
+    flex-direction: row;
+  }
+  .plain-figures > * {
+    flex: 1 1 0;
+  }
+}
+
+.plain-figure {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 12px 14px;
+  background: var(--bg-raised);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.plain-label {
+  color: var(--text-muted);
+  font-weight: 700;
+  font-size: 0.95rem;
+}
+
+.plain-value {
+  font-size: 2.1rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+}
+
+.plain-value.pos {
+  color: var(--positive);
+}
+
+.plain-value.neg {
+  color: var(--negative);
+}
+
+.plain-note {
+  color: var(--text-muted);
+  font-size: 0.85rem;
+  line-height: 1.4;
+  margin-top: 2px;
+}
+
+.plain-notes {
+  margin: 16px 0 0;
+  padding-left: 1.2rem;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  color: var(--text-muted);
+  line-height: 1.45;
+}
+
+.card.plain-card .plain-foot {
+  margin: 14px 0 0;
+  font-size: 0.9rem;
+  font-weight: 500;
+  color: var(--text-faint);
+}

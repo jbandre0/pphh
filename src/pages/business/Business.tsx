@@ -2,21 +2,25 @@
 // (src/domain/money); this page only arranges it.
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router'
-import { useCanWrite } from '../../data/DataProvider'
+import { useCanWrite, useReady } from '../../data/DataProvider'
 import { useSettings } from '../../data/hooks'
 import { useMoney } from '../../data/money'
 import { discTitle } from '../../domain/discs'
 import { rundownLines } from '../../domain/money/business'
 import { formatCents, formatCentsShort, profitTone } from '../../domain/money/format'
 import { businessKpis, byMold, byMonth, byPlatform, inventoryKpis, presetRange, sellThrough, staleListings, type DateRange } from '../../domain/money/kpis'
+import { plainMoney } from '../../domain/money/plain'
 import { ColumnChart, RankChart } from '../../ui/BarChart'
 import { EmptyState } from '../../ui/EmptyState'
 import { Icon } from '../../ui/Icon'
+import { SimpleBusiness } from './SimpleBusiness'
 import { today, usePlatforms } from './parts'
 
 type Preset = 'month' | '30d' | 'ytd' | 'all' | 'custom'
 const PRESET_LABEL: Record<Preset, string> = { month: 'This month', '30d': 'Last 30 days', ytd: 'This year', all: 'All time', custom: 'Custom' }
 const RANGE_KEY = 'pphh.business.range'
+/** Per person, per device: she gets the simple view, he gets the full one. */
+const SIMPLE_KEY = (userId: string) => `pphh.business.simple.${userId}`
 
 const pct = (x: number) => `${Math.round(x * 100)}%`
 /** Margin and ROI need a sale with a known cost. Say so instead of showing dots. */
@@ -46,6 +50,26 @@ export function Business() {
   const money = useMoney()
   const settings = useSettings()
   const canWrite = useCanWrite()
+  const { session } = useReady()
+  // The owner gets the full dashboard, everyone else the simple one, until
+  // they pick for themselves. Their pick is kept per person on that phone.
+  const [simple, setSimpleState] = useState(() => {
+    try {
+      const saved = localStorage.getItem(SIMPLE_KEY(session.userId))
+      if (saved != null) return saved === '1'
+    } catch {
+      // ignore
+    }
+    return session.role !== 'owner'
+  })
+  const setSimple = (v: boolean) => {
+    setSimpleState(v)
+    try {
+      localStorage.setItem(SIMPLE_KEY(session.userId), v ? '1' : '0')
+    } catch {
+      // ignore
+    }
+  }
   // Last 30 days is the default: a rolling window always has something in it,
   // where "this month" reads as a dead dashboard on the 1st and after a quiet
   // stretch. The profit-by-month chart below still shows the longer trend.
@@ -68,6 +92,7 @@ export function Business() {
   const range: DateRange = preset === 'custom' ? custom : presetRange(preset, today())
 
   const k = useMemo(() => businessKpis(money.ledger.entries, range), [money.ledger, range.from, range.to])
+  const plain = useMemo(() => plainMoney(money.ledger, range), [money.ledger, range.from, range.to])
   const inv = useMemo(() => inventoryKpis(money.discs, money.ledger), [money.discs, money.ledger])
   const stale = useMemo(() => staleListings(money.discs, settings.data?.stale_listing_days ?? 30, today()), [money.discs, settings.data])
   const months = useMemo(() => byMonth(money.ledger.entries, preset === 'all' || preset === 'custom' ? range : presetRange('all', today())).slice(-12), [money.ledger, preset, range.from, range.to])
@@ -109,14 +134,26 @@ export function Business() {
     )
   }
 
-  return (
-    <div className="stack">
+  const rangeLabel = `${PRESET_LABEL[preset]}${preset === 'custom' ? `: ${range.from} to ${range.to}` : ''}`
+
+  // Shared by both views, so the switch and the dates never move about.
+  const head = (
+    <>
       <header className="page-header">
         <div>
           <h1>Business</h1>
-          <p>{PRESET_LABEL[preset]}{preset === 'custom' ? `: ${range.from} to ${range.to}` : ''}</p>
+          <p>{rangeLabel}</p>
         </div>
       </header>
+
+      <div className="chip-row" role="group" aria-label="How much to show" style={{ marginBottom: 0 }}>
+        <button type="button" className="filter-chip" aria-pressed={simple} onClick={() => setSimple(true)}>
+          Simple
+        </button>
+        <button type="button" className="filter-chip" aria-pressed={!simple} onClick={() => setSimple(false)}>
+          Everything
+        </button>
+      </div>
 
       <div className="chip-row scroll" role="group" aria-label="Date range" style={{ marginBottom: 0 }}>
         {(Object.keys(PRESET_LABEL) as Preset[]).map((p) => (
@@ -132,6 +169,21 @@ export function Business() {
           <input className="input" type="date" aria-label="To" value={custom.to ?? ''} onChange={(e) => setCustom({ ...custom, to: e.target.value || null })} />
         </div>
       )}
+    </>
+  )
+
+  if (simple) {
+    return (
+      <div className="stack">
+        {head}
+        <SimpleBusiness cardName={cardName} rangeLabel={rangeLabel} money={plain} kpis={k} listedCount={inv.listedCount} />
+      </div>
+    )
+  }
+
+  return (
+    <div className="stack">
+      {head}
 
       <section className="card rundown">
         <h2>{cardName}</h2>

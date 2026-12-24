@@ -67,6 +67,10 @@ On the **Business** tab:
 - The card at the top says how it's going in plain words. The tiles and
   charts have the details. **Ledger** lists everything and exports a
   spreadsheet for tax time.
+- **Simple** and **Everything** at the top choose how much you see. Simple is
+  three figures, money in, money out and profit, with a sentence under each
+  and no jargon. Pick a stretch first: This year covers the whole year.
+  Your choice is remembered, for you, on that phone.
 
 Keepers don't count as business until you sell one. Mistakes are easy to
 fix: delete and re-enter, and deleted things stay in the history.

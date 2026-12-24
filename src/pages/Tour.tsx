@@ -90,6 +90,7 @@ export const TOUR_SLIDES: TourSlide[] = [
       'Sold: you see what you keep and your profit before you save. Fees fill in from Settings.',
       'List it, Trade and Refund live on the disc page. Ledger exports a spreadsheet for tax time.',
       'Keepers do not count as business until you sell one.',
+      'Simple, at the top, strips it back to money in, money out and profit, in plain words.',
     ],
     open: { label: 'Open Business', hash: '#/business' },
   },
