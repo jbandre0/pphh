@@ -2549,3 +2549,91 @@ textarea {
   border-radius: 4px;
   background: var(--accent);
 }
+
+/* Add to Home Screen: picture steps shown over the tour */
+
+.howto-start {
+  align-self: stretch;
+  justify-content: flex-start;
+  gap: 10px;
+  min-height: var(--tap);
+}
+
+.howto-start svg {
+  flex: none;
+  color: var(--accent-text);
+}
+
+.howto {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  padding-top: var(--safe-top);
+  background:
+    radial-gradient(80% 50% at 50% 0%, rgba(214, 169, 59, 0.14), transparent 70%),
+    var(--bg);
+}
+
+.howto-step {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  max-width: 460px;
+  margin: 0 auto;
+}
+
+.howto-caption {
+  font-size: 1.15rem;
+  line-height: 1.4;
+  outline: none;
+}
+
+.howto-shot {
+  position: relative;
+  width: 100%;
+  margin-inline: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  overflow: hidden;
+  background: var(--surface-2);
+}
+
+.howto-shot img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.howto-mark {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  border: 3px solid var(--accent-strong);
+  box-shadow:
+    0 0 0 2px rgba(0, 0, 0, 0.45),
+    0 0 14px rgba(236, 194, 90, 0.5);
+  pointer-events: none;
+}
+
+.howto-ring {
+  aspect-ratio: 1;
+  border-radius: 999px;
+}
+
+.howto-band {
+  border-radius: 12px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .howto-mark {
+    animation: howto-pulse 1.8s ease-in-out infinite;
+  }
+}
+
+@keyframes howto-pulse {
+  50% {
+    box-shadow:
+      0 0 0 2px rgba(0, 0, 0, 0.45),
+      0 0 22px rgba(236, 194, 90, 0.9);
+  }
+}

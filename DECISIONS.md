@@ -1035,3 +1035,27 @@ Settings. Choices:
   names a person, so it is safe in the public repo.
 - The tour text is its own list (`src/pages/Tour.tsx`) and is copied from the
   user guide by hand, so change both when a feature changes.
+
+**D116. Real screenshots for Add to Home Screen (2026-12-24).** The last tour
+slide now has a "Show me how to add it" button that opens four real iPhone
+screenshots, one per step, with a gold ring or bar over the thing to tap:
+the three lines next to the address, Share, Add to Home Screen, and the
+finished icon. Choices:
+
+- These are the only photographs in the app. Everything else is a drawing,
+  but this step happens in Safari, not in our UI, so a drawing of it would be
+  a guess. The owner's own phone was the source.
+- They are cropped so the repo stays clean: the share sheet crop starts below
+  the contact row, and the home screen crop is the icon alone, so no names,
+  faces, wallpaper or dock are in the files.
+- JPEG at quality 72, 680px on the long edge, about 140 KB for all four. There
+  is no WebP encoder on the build machine, and `sips` cannot write WebP, so
+  JPEG it is. `jpg` was added to the service worker's precache patterns, so
+  the steps still show with no signal.
+- The markers are CSS over the picture, placed in percent, not drawn into the
+  pixels. They follow the theme, stay sharp at any size, and a new screenshot
+  only needs its numbers changed. `Tour.test.ts` checks every marker sits
+  inside its picture and that every file is really there.
+- It opens over the tour instead of as a slide of its own, so the tour stays
+  eight slides and nobody has to sit through four phone screenshots to finish
+  it.

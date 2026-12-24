@@ -38,7 +38,7 @@ export default defineConfig({
       },
       injectManifest: {
         // The app shell works offline; data comes from the saved query cache.
-        globPatterns: ['**/*.{js,css,html,woff2,woff,webp,png}'],
+        globPatterns: ['**/*.{js,css,html,woff2,woff,webp,png,jpg}'],
       },
       devOptions: { enabled: false },
     }),

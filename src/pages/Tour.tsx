@@ -2,6 +2,7 @@
 // Shown from the welcome screen, and any time from More or Settings.
 // Plain text only; keep personal names and notes out of here (public repo).
 import { useEffect, useRef, useState } from 'react'
+import { HomeScreenSteps } from '../ui/HomeScreenSteps'
 import { Icon, type IconName } from '../ui/Icon'
 import { TourArt, type ArtName } from '../ui/TourArt'
 
@@ -13,6 +14,8 @@ export interface TourSlide {
   points: string[]
   /** Where "Open it" goes (a hash route). */
   open: { label: string; hash: string }
+  /** Show the Add to Home Screen picture steps on this slide. */
+  howTo?: boolean
 }
 
 export const TOUR_SLIDES: TourSlide[] = [
@@ -104,12 +107,13 @@ export const TOUR_SLIDES: TourSlide[] = [
     title: 'Yours to keep',
     body: 'It is built to be there when you need it.',
     points: [
-      'In Safari, tap Share, then Add to Home Screen, and it opens like an app.',
+      'Put it on your home screen and it opens like an app, full screen.',
       'No signal? Your discs, bags, business and wishlist still show.',
       'Backups run every night by themselves. You can save a copy any time in Settings.',
       'Light or dark is in Settings. You can replay this tour from More.',
     ],
     open: { label: 'Open Settings', hash: '#/settings' },
+    howTo: true,
   },
 ]
 
@@ -118,6 +122,7 @@ const SWIPE = 56
 export function Tour({ onClose, onGo }: { onClose: () => void; onGo: (hash: string) => void }) {
   const [i, setI] = useState(0)
   const [dir, setDir] = useState<'next' | 'prev'>('next')
+  const [howTo, setHowTo] = useState(false)
   const dialog = useRef<HTMLDivElement>(null)
   const heading = useRef<HTMLHeadingElement>(null)
   const touch = useRef<{ x: number; y: number } | null>(null)
@@ -154,15 +159,21 @@ export function Tour({ onClose, onGo }: { onClose: () => void; onGo: (hash: stri
       aria-modal="true"
       aria-label="App tour"
       onKeyDown={(e) => {
+        if (howTo) {
+          if (e.key === 'Escape') setHowTo(false)
+          return
+        }
         if (e.key === 'Escape') onClose()
         else if (e.key === 'ArrowRight') go(i + 1)
         else if (e.key === 'ArrowLeft') go(i - 1)
       }}
       onTouchStart={(e) => {
+        if (howTo) return
         const t = e.touches[0]
         touch.current = t ? { x: t.clientX, y: t.clientY } : null
       }}
       onTouchEnd={(e) => {
+        if (howTo) return
         const s = touch.current
         const t = e.changedTouches[0]
         touch.current = null
@@ -195,6 +206,12 @@ export function Tour({ onClose, onGo }: { onClose: () => void; onGo: (hash: stri
               <li key={p}>{p}</li>
             ))}
           </ul>
+          {slide.howTo && (
+            <button type="button" className="btn howto-start" onClick={() => setHowTo(true)}>
+              <Icon name="phone" size={20} />
+              Show me how to add it
+            </button>
+          )}
           <button type="button" className="tour-open" onClick={() => onGo(slide.open.hash)}>
             {slide.open.label} ›
           </button>
@@ -227,6 +244,8 @@ export function Tour({ onClose, onGo }: { onClose: () => void; onGo: (hash: stri
           </div>
         )}
       </div>
+
+      {howTo && <HomeScreenSteps onClose={() => setHowTo(false)} />}
     </div>
   )
 }

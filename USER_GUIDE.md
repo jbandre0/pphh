@@ -4,8 +4,10 @@ Everything you own, every bag, every flip. Here's how to use it.
 
 ## Put it on your phone
 
-Open the link in **Safari**, tap **Share**, then **Add to Home Screen**. It
-opens like an app from then on. Sign in with your email and password once.
+Open the link in **Safari**, tap the three lines next to the address, tap
+**Share**, then **Add to Home Screen**. It opens like an app from then on.
+Sign in with your email and password once. The tour has pictures of every
+step: take the tour, go to the last slide, and tap **Show me how to add it**.
 
 ## Take the tour
 
